@@ -84,6 +84,31 @@ produces none of those) instead of today's single
 routing change is out of scope for this AI-repository slice and belongs to a
 `knowledge-engine-web` PR that opts into it explicitly.
 
+Provider-coverage projection (2026-11-29): Core's `knowledge-engine-core` PR
+addressing issue #433 item 2 added an attempted-provider ledger
+(`OnlineEvidenceBundle.provider_coverage`/`.completeness`) to the
+`ke-online-evidence/v1` bundle — until now, `copilot/online_report.py`'s
+`_provider_coverage()` could only infer coverage from returned-source
+retrieval status, which cannot distinguish "provider searched and found
+nothing" from "provider never attempted" and always left
+`provider_coverage_completeness` as `None`. `copilot/online_evidence_adapter.py`
+now parses the bundle's `provider_coverage` array and `completeness` field
+into typed, fail-closed `OnlineProviderCoverage` entries on
+`ContentCheckedOnlineEvidence`, and `online_report.py` prefers that ledger
+when Core supplies it: `ResearchReport.provider_coverage_completeness` and
+`.degraded_providers` are now populated from Core's real attempted/outcome
+data (the same `success`/`empty` acceptance rule Core's own
+`degraded_providers` property uses) instead of staying permanently
+`None`/source-derived. Bundles without the ledger (older Core builds) fall
+back to the prior source-status heuristic unchanged, so this is additive and
+backward-compatible. The vendored golden fixture
+(`tests/fixtures/online_evidence/bundle.json`) was re-copied from Core commit
+`ece1bb33be3ba06c935f639b21db9cd582185a1d`, which already carries
+`provider_coverage`/`completeness`. Not yet addressed: Web still does not
+render `provider_coverage_completeness`/`degraded_providers` for the
+online-evidence path, and Monster #79 end-to-end Product Reality remains
+separate and pending.
+
 ## Goal
 
 `knowledge-engine-ai` must produce a research result that is not merely grounded, but **clear, structured, decision-useful, and inspectably grounded**.

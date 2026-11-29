@@ -19,6 +19,10 @@ SCHEMA = "ke-online-evidence/v1"
 _STATUSES = frozenset({"retrieved", "unavailable", "not_permitted", "failed"})
 _STANCES = frozenset({"supports", "contradicts", "inconclusive"})
 _MAX_EXCERPT_CHARS = 1200
+_PROVIDER_OUTCOMES = frozenset(
+    {"success", "empty", "rate_limited", "unavailable", "failed", "skipped", "disabled"}
+)
+_COMPLETENESS_VALUES = frozenset({"complete", "partial", "failed"})
 
 
 class OnlineEvidenceParseError(ValueError):
@@ -61,6 +65,24 @@ class OnlineClaim:
 
 
 @dataclass(frozen=True)
+class OnlineProviderCoverage:
+    """One federated discovery provider's recorded outcome, as Core reported it.
+
+    Mirrors Core's `online_evidence.ProviderCoverage` wire shape (issue #433 item
+    2's attempted-provider ledger). This is the only source that can establish
+    whether a provider was actually searched; returned-source status alone
+    cannot (a provider that found nothing still "succeeded").
+    """
+
+    provider: str
+    outcome: str
+    attempted: bool
+    result_count: int
+    latency_ms: int | None
+    reason: str | None
+
+
+@dataclass(frozen=True)
 class ContentCheckedOnlineEvidence:
     """Evidence whose supplied text matches hashes and every excerpt.
 
@@ -72,6 +94,8 @@ class ContentCheckedOnlineEvidence:
     sources: tuple[OnlineSource, ...]
     excerpts: tuple[OnlineExcerpt, ...]
     claims: tuple[OnlineClaim, ...]
+    provider_coverage: tuple[OnlineProviderCoverage, ...] = ()
+    completeness: str | None = None
 
 
 def _object(value: Any, label: str) -> Mapping[str, Any]:
@@ -234,4 +258,42 @@ def parse_content_checked_online_evidence(
             raise OnlineEvidenceParseError("Claim status disagrees with its citations.")
         claims.append(OnlineClaim(claim_id, text, computed, tuple(citations)))
 
-    return ContentCheckedOnlineEvidence(question, tuple(sources), tuple(excerpts), tuple(claims))
+    provider_coverage: list[OnlineProviderCoverage] = []
+    provider_names: set[str] = set()
+    for index, raw in enumerate(_array(payload.get("provider_coverage", []), "provider_coverage")):
+        item = _object(raw, f"provider_coverage {index}")
+        provider = _text(item.get("provider"), "provider_coverage provider")
+        _unique(provider.strip().lower(), provider_names, "provider_coverage provider")
+        outcome = _text(item.get("outcome"), "provider_coverage outcome")
+        if outcome not in _PROVIDER_OUTCOMES:
+            raise OnlineEvidenceParseError("Unsupported provider_coverage outcome.")
+        attempted = item.get("attempted")
+        if not isinstance(attempted, bool):
+            raise OnlineEvidenceParseError("provider_coverage attempted must be a boolean.")
+        result_count = item.get("result_count", 0)
+        if type(result_count) is not int or result_count < 0:
+            raise OnlineEvidenceParseError(
+                "provider_coverage result_count must be a non-negative integer."
+            )
+        latency_ms = item.get("latency_ms")
+        if latency_ms is not None and (type(latency_ms) is not int or latency_ms < 0):
+            raise OnlineEvidenceParseError(
+                "provider_coverage latency_ms must be a non-negative integer or null."
+            )
+        reason = _optional_text(item.get("reason"), "provider_coverage reason")
+        provider_coverage.append(
+            OnlineProviderCoverage(provider, outcome, attempted, result_count, latency_ms, reason)
+        )
+
+    completeness = payload.get("completeness")
+    if completeness is not None and completeness not in _COMPLETENESS_VALUES:
+        raise OnlineEvidenceParseError("Unsupported completeness value.")
+
+    return ContentCheckedOnlineEvidence(
+        question,
+        tuple(sources),
+        tuple(excerpts),
+        tuple(claims),
+        tuple(provider_coverage),
+        completeness,
+    )

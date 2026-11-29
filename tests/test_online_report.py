@@ -9,6 +9,7 @@ from knowledge_engine_ai.copilot.online_evidence_adapter import (
     OnlineCitation,
     OnlineClaim,
     OnlineExcerpt,
+    OnlineProviderCoverage,
     OnlineSource,
 )
 from knowledge_engine_ai.copilot.online_report import (
@@ -143,6 +144,42 @@ def test_mixed_results_within_single_provider_preserve_failure() -> None:
     assert r.provider_coverage_completeness is None
     assert r.degraded_providers == ("p1",)
     assert r.provider_statuses[0].outcome == "failed"
+
+
+def test_real_provider_ledger_establishes_completeness_and_degradation() -> None:
+    evidence = ContentCheckedOnlineEvidence(
+        "Q?",
+        (_provider_src("a", "p1"),),
+        (OnlineExcerpt("a#1", "a", "x", None, None),),
+        (),
+        (
+            OnlineProviderCoverage("p1", "success", True, 3, 120, None),
+            OnlineProviderCoverage("p2", "rate_limited", True, 0, None, "HTTP 429"),
+            OnlineProviderCoverage("p3", "skipped", False, 0, None, None),
+        ),
+        "partial",
+    )
+    r = build_online_research_report(evidence, search_run_id="r")
+    assert r.provider_coverage_completeness == "partial"
+    assert r.degraded_providers == ("p2",)
+    assert [s.provider for s in r.provider_statuses] == ["p1", "p2", "p3"]
+    assert r.provider_statuses[1].reason == "HTTP 429"
+    assert not any("not the attempted-provider ledger" in x for x in r.limitations)
+
+
+def test_real_provider_ledger_without_completeness_notes_it_as_unavailable() -> None:
+    evidence = ContentCheckedOnlineEvidence(
+        "Q?",
+        (),
+        (),
+        (),
+        (OnlineProviderCoverage("p1", "success", True, 1, None, None),),
+        None,
+    )
+    r = build_online_research_report(evidence, search_run_id="r")
+    assert r.provider_coverage_completeness is None
+    assert r.degraded_providers == ()
+    assert any("completeness unavailable" in x for x in r.limitations)
 
 
 def test_duplicate_content_does_not_promote_certainty() -> None:

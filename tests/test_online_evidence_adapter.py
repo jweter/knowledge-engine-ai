@@ -187,6 +187,86 @@ def test_unavailable_content_and_unrecognized_content_are_rejected() -> None:
         )
 
 
+def test_provider_coverage_and_completeness_are_parsed() -> None:
+    payload = bundle()
+    payload["completeness"] = "partial"
+    payload["provider_coverage"] = [
+        {
+            "provider": "europe_pmc",
+            "outcome": "success",
+            "attempted": True,
+            "result_count": 3,
+            "latency_ms": 120,
+            "reason": None,
+        },
+        {
+            "provider": "pubmed",
+            "outcome": "rate_limited",
+            "attempted": True,
+            "result_count": 0,
+            "latency_ms": None,
+            "reason": "HTTP 429",
+        },
+    ]
+    result = parse_content_checked_online_evidence(payload, {SOURCE: CONTENT})
+    assert result.completeness == "partial"
+    assert [p.provider for p in result.provider_coverage] == ["europe_pmc", "pubmed"]
+    assert result.provider_coverage[1].outcome == "rate_limited"
+    assert result.provider_coverage[1].reason == "HTTP 429"
+
+
+def test_missing_provider_coverage_and_completeness_default_empty() -> None:
+    result = parse_content_checked_online_evidence(bundle(), {SOURCE: CONTENT})
+    assert result.provider_coverage == ()
+    assert result.completeness is None
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "bad_completeness",
+        "bad_outcome",
+        "duplicate_provider",
+        "duplicate_provider_case_insensitive",
+        "non_bool_attempted",
+        "negative_result_count",
+        "negative_latency",
+    ],
+)
+def test_bad_provider_coverage_fails_closed(change: str) -> None:
+    payload = bundle()
+    payload["provider_coverage"] = [
+        {
+            "provider": "europe_pmc",
+            "outcome": "success",
+            "attempted": True,
+            "result_count": 1,
+            "latency_ms": 10,
+            "reason": None,
+        }
+    ]
+
+    if change == "bad_completeness":
+        payload["completeness"] = "mostly_done"
+    elif change == "bad_outcome":
+        payload["provider_coverage"][0]["outcome"] = "trusted"
+    elif change == "duplicate_provider":
+        payload["provider_coverage"].append(dict(payload["provider_coverage"][0]))
+    elif change == "duplicate_provider_case_insensitive":
+        dup = dict(payload["provider_coverage"][0])
+        dup["provider"] = "EUROPE_PMC"
+        payload["provider_coverage"].append(dup)
+    elif change == "non_bool_attempted":
+        payload["provider_coverage"][0]["attempted"] = "yes"
+    elif change == "negative_result_count":
+        payload["provider_coverage"][0]["result_count"] = -1
+    elif change == "negative_latency":
+        payload["provider_coverage"][0]["latency_ms"] = -5
+
+    with pytest.raises(OnlineEvidenceParseError):
+        parse_content_checked_online_evidence(payload, {SOURCE: CONTENT})
+
+
 def test_content_without_offsets_must_still_be_verbatim() -> None:
     payload = bundle()
     excerpt = payload["excerpts"][0]
