@@ -100,6 +100,17 @@ class ConclusionRow:
     directness: EvidenceDirectness
     missing_direct_evidence: str | None
 
+    def __post_init__(self) -> None:
+        # Every ConclusionRow producer (model-proposed rows parsed below, and the
+        # deterministic online-evidence projection in online_report.py) shares this
+        # type; the invariant must live here so a producer cannot skip it.
+        overlap = set(self.supporting_evidence_ids) & set(self.contradicting_or_null_evidence_ids)
+        if overlap:
+            raise ValueError(
+                "ConclusionRow classifies the same evidence ID as both supporting "
+                f"and contradicting/null: {', '.join(sorted(overlap))}"
+            )
+
     def to_dict(self) -> dict[str, object]:
         return {
             "question_dimension": self.question_dimension,
