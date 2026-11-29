@@ -25,6 +25,7 @@ from knowledge_engine_ai.copilot.research_state import ResearchState
 
 MAX_REPORT_CLAIMS = 25
 _NOT_ASSESSED = "Directness of the cited excerpts to the question was not assessed."
+_ACCEPTED_PROVIDER_OUTCOMES = frozenset({"success", "empty"})
 
 
 def _row(claim: OnlineClaim) -> ConclusionRow:
@@ -53,11 +54,33 @@ def _row(claim: OnlineClaim) -> ConclusionRow:
 def _provider_coverage(
     evidence: ContentCheckedOnlineEvidence,
 ) -> tuple[str | None, tuple[str, ...], tuple[ProviderStatusSummary, ...], tuple[str, ...]]:
-    """Derive coverage only from the per-source statuses Core reported.
+    """Derive coverage from Core's attempted-provider ledger when supplied.
 
-    Returns (coverage completeness, degraded providers, source-derived statuses, limitations).
-    Source retrieval cannot establish provider-search completeness.
+    Returns (coverage completeness, degraded providers, provider statuses, limitations).
+    Falls back to the per-source retrieval statuses when Core's bundle predates
+    the ledger (issue #433 item 2): returned-source retrieval alone cannot
+    establish provider-search completeness, since a provider that found
+    nothing still "succeeded".
     """
+    if evidence.provider_coverage:
+        statuses = tuple(
+            ProviderStatusSummary(p.provider, p.attempted, p.outcome, p.reason)
+            for p in evidence.provider_coverage
+        )
+        degraded = tuple(
+            p.provider
+            for p in evidence.provider_coverage
+            if p.attempted and p.outcome not in _ACCEPTED_PROVIDER_OUTCOMES
+        )
+        notes = (
+            ()
+            if evidence.completeness is not None
+            else (
+                "Provider search completeness unavailable: Core reported provider "
+                "attempts without an overall completeness value.",
+            )
+        )
+        return evidence.completeness, degraded, statuses, notes
     if not evidence.sources:
         return None, (), (), ("Provider coverage unavailable: Core reported no sources.",)
     by_provider: dict[str, list[str]] = {}
@@ -66,20 +89,20 @@ def _provider_coverage(
         by_provider.setdefault(s.provider, []).append(s.status)
         if s.status != "retrieved" and s.provider not in reasons:
             reasons[s.provider] = s.failure_reason
-    statuses = []
+    source_statuses: list[ProviderStatusSummary] = []
     for provider, found in by_provider.items():
         bad = next((x for x in found if x != "retrieved"), None)
-        statuses.append(
+        source_statuses.append(
             ProviderStatusSummary(provider, True, bad or "retrieved", reasons.get(provider))
         )
-    degraded = tuple(s.provider for s in statuses if s.outcome != "retrieved")
+    degraded = tuple(s.provider for s in source_statuses if s.outcome != "retrieved")
     note = (
         "Provider search coverage unavailable: Core supplied only returned-source "
         "retrieval statuses, "
         "not the attempted-provider ledger or search completeness. Successful retrieval does not "
         "establish comprehensive coverage."
     )
-    return None, degraded, tuple(statuses), (note,)
+    return None, degraded, tuple(source_statuses), (note,)
 
 
 def build_online_research_report(

@@ -54,6 +54,16 @@ def test_core_golden_fixture_parses_unmodified() -> None:
     assert len(evidence.excerpts) == len(bundle["excerpts"])
     assert len(evidence.claims) == len(bundle["claims"])
 
+    assert evidence.completeness == bundle["completeness"]
+    assert len(evidence.provider_coverage) == len(bundle["provider_coverage"])
+    by_provider = {p.provider: p for p in evidence.provider_coverage}
+    for raw_provider in bundle["provider_coverage"]:
+        parsed = by_provider[raw_provider["provider"]]
+        assert parsed.outcome == raw_provider["outcome"]
+        assert parsed.attempted == raw_provider["attempted"]
+        assert parsed.result_count == raw_provider["result_count"]
+        assert parsed.reason == raw_provider["reason"]
+
 
 def test_core_golden_fixture_projects_missing_failed_and_unavailable_sources() -> None:
     bundle, contents = _load_bundle_and_contents()
@@ -67,3 +77,20 @@ def test_core_golden_fixture_projects_missing_failed_and_unavailable_sources() -
         assert source.status in {"failed", "unavailable"}
         expected = f"Source {source.source_id} {source.status}: {source.failure_reason}"
         assert expected in report.missing_evidence
+
+
+def test_core_golden_fixture_projects_real_provider_coverage() -> None:
+    bundle, contents = _load_bundle_and_contents()
+    evidence = parse_content_checked_online_evidence(bundle, contents)
+
+    report = build_online_research_report(evidence, search_run_id="core-fixture-run")
+
+    assert report.provider_coverage_completeness == bundle["completeness"]
+    failed_providers = {
+        p["provider"]
+        for p in bundle["provider_coverage"]
+        if p["attempted"] and p["outcome"] not in {"success", "empty"}
+    }
+    assert failed_providers, "fixture must vendor at least one degraded provider"
+    assert set(report.degraded_providers) == failed_providers
+    assert len(report.provider_statuses) == len(bundle["provider_coverage"])

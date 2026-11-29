@@ -5,7 +5,7 @@
 
 - source path: `tests/fixtures/online_evidence/` (same layout)
 - source repository: `jweter/knowledge-engine-core`
-- source commit: `02da1f2666e643e6e6f2a42bc93f53ae57c1b977`
+- source commit: `ece1bb33be3ba06c935f639b21db9cd582185a1d`
 
 Do not hand-edit these files. If Core's golden bundle changes, re-copy both
 `bundle.json` and `contents/` from the new Core commit and update the SHA
