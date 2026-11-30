@@ -219,6 +219,20 @@ def test_duplicate_citations_are_not_counted_twice_per_stance() -> None:
     assert report.acquired_during_run_evidence_ids == ("a#1", "b#1")
 
 
+def test_same_excerpt_cited_as_both_supports_and_contradicts_is_rejected() -> None:
+    # A single excerpt cannot simultaneously be the cited support and the cited
+    # counter-evidence for one claim; that is a malformed citation, not a
+    # legitimate "contested" claim (which cites two *different* excerpts).
+    claim = OnlineClaim(
+        "c1",
+        "Conflicting stance on the same excerpt",
+        "contested",
+        (OnlineCitation("a#1", "supports"), OnlineCitation("a#1", "contradicts")),
+    )
+    with pytest.raises(ValueError, match="both supporting and contradicting"):
+        build_online_research_report(_ev((claim,)), search_run_id="r")
+
+
 def test_bottom_line_distinguishes_retrieval_from_citation_support() -> None:
     claim = OnlineClaim("c1", "T", "supported", (OnlineCitation("a#1", "supports"),))
     report = build_online_research_report(_ev((claim,)), search_run_id="r")

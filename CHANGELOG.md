@@ -12,6 +12,13 @@ and uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `ConclusionRow` now rejects an evidence ID classified as both supporting and
+  contradicting/null in `__post_init__`, closing a gap where the deterministic
+  online-evidence report projection (`online_report.build_online_research_report`)
+  could silently double-count one cited excerpt on both sides of a claim --
+  an invariant the model-proposed `ResearchReportProposal` parser already
+  enforced for itself, but that the shared `ConclusionRow` type never
+  guaranteed for every producer.
 - Online reports no longer infer scientific certainty from citation counts;
   unassessed certainty is unavailable while citation stances remain visible.
 

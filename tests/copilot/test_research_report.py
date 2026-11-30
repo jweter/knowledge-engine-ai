@@ -271,6 +271,24 @@ def test_parse_rejects_unknown_evidence_identity() -> None:
         )
 
 
+def test_parse_rejects_row_citing_same_evidence_as_support_and_counter() -> None:
+    payload = _payload()
+    rows = payload["conclusion_rows"]
+    assert isinstance(rows, list)
+    row = rows[0]
+    assert isinstance(row, dict)
+    row["contradicting_or_null_evidence_ids"] = ["ev-positive"]
+
+    with pytest.raises(
+        ResearchReportError,
+        match="both supporting and contradicting",
+    ):
+        parse_research_report_proposal(
+            payload,
+            known_evidence_ids=frozenset({"ev-positive", "ev-null"}),
+        )
+
+
 @pytest.mark.parametrize(
     ("field_name", "text"),
     [
