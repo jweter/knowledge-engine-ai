@@ -1,7 +1,20 @@
 {
   "schema_version": 1,
   "repository": "jweter/knowledge-engine-ai",
-  "open_pull_requests": [],
+  "open_pull_requests": [
+    {
+      "number": 246,
+      "draft": false,
+      "head": "dependabot/pip/python-runtime-51560da7a1",
+      "base": "main"
+    },
+    {
+      "number": 247,
+      "draft": false,
+      "head": "dependabot/pip/python-development-5de7015931",
+      "base": "main"
+    }
+  ],
   "open_issue_numbers": [
     69,
     79,
