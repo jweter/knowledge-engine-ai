@@ -275,7 +275,7 @@
         },
         {
           "id": "ai-build-online-citation-provenance-index",
-          "state": "PLANNED",
+          "state": "VERIFIED_COMPLETE",
           "objective": "Return a dict mapping each excerpt_id in `excerpts` to a {\"source_id\", \"url\", \"provider\", \"retrieved_at\", \"title\"} dict copied from the matching entry in `sources` (matched by source_id). Excerpts whose source_id has no matching entry in `sources` are omitted from the result. If `excerpts` contains duplicate excerpt_id values, only the first occurrence is kept. `sources` and `excerpts` are lists of plain dicts; returns a new dict and never mutates its arguments.",
           "acceptance": [
             "a new pure function build_citation_provenance_index(sources, excerpts) lives in a new module knowledge_engine_ai/copilot/citation_provenance.py",
@@ -324,7 +324,7 @@
           ],
           "capability_level": 1,
           "roadmap_traceability": "docs/OWNER_APPROVED_ROADMAP_2026-10-25.md#next-slices",
-          "verification": []
+          "verification": ["https://github.com/jweter/knowledge-engine-ai/pull/224 merged (capable-builder pull request)"]
         },
         {
           "id": "ai-online-research-question-citation-provenance",
@@ -367,7 +367,7 @@
         },
         {
           "id": "ai-extract-cited-excerpt-ids",
-          "state": "PLANNED",
+          "state": "VERIFIED_COMPLETE",
           "objective": "Return a list of every excerpt_id in any conclusion row's supporting_evidence_ids or contradicting_or_null_evidence_ids, deduplicated, in first-occurrence order across rows (supporting ids before contradicting ids within a row). An empty conclusion_rows list returns an empty list. Matching is exact-string only, so no case normalization or rounding applies, and each row must supply both keys as lists of strings; the input list is never mutated.",
           "acceptance": [
             "a new pure function extract_cited_excerpt_ids(conclusion_rows) lives in a new module knowledge_engine_ai/copilot/cited_excerpt_ids.py",
@@ -416,7 +416,7 @@
           ],
           "capability_level": 1,
           "roadmap_traceability": "docs/OWNER_APPROVED_ROADMAP_2026-10-25.md#next-slices",
-          "verification": []
+          "verification": ["https://github.com/jweter/knowledge-engine-ai/pull/225 merged (capable-builder pull request)"]
         },
         {
           "id": "ai-find-unresolved-citations",
