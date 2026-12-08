@@ -15,6 +15,5 @@ from typing import Any
 def select_cited_provenance(
     citation_provenance: dict[str, dict[str, Any]], cited_excerpt_ids: list[str]
 ) -> dict[str, dict[str, Any]]:
-    return {
-        key: citation_provenance[key] for key in cited_excerpt_ids if key in citation_provenance
-    }
+    cited_ids = set(cited_excerpt_ids)
+    return {key: value for key, value in citation_provenance.items() if key in cited_ids}
