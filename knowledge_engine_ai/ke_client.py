@@ -1908,6 +1908,9 @@ def online_research_evidence(
                     raise ValueError("Oversized source content")
                 contents[source_id] = data.decode("utf-8")
             evidence = parse_content_checked_online_evidence(payload, contents)
+            # Content integrity alone cannot prove this bundle answers this request.
+            if evidence.question.strip() != question.strip():
+                raise ValueError("Online evidence belongs to a different question.")
             discovery = json.loads(
                 bundle.with_name(bundle.name + ".discovery.json").read_text(encoding="utf-8")
             )
