@@ -238,3 +238,40 @@ def test_bottom_line_distinguishes_retrieval_from_citation_support() -> None:
     report = build_online_research_report(_ev((claim,)), search_run_id="r")
     assert "1 of 1 claims marked supported" in report.bottom_line
     assert "2 of 2 sources retrieved" in report.bottom_line
+
+
+def test_report_distinguishes_four_claim_states_without_inventing_certainty() -> None:
+    support = OnlineCitation("a#1", "supports")
+    counter = OnlineCitation("b#1", "contradicts")
+    neutral = OnlineCitation("a#1", "inconclusive")
+    claims = (
+        OnlineClaim("s", "Support", "supported", (support,)),
+        OnlineClaim("m", "Mixed", "contested", (support, counter)),
+        OnlineClaim("c", "Counter", "contradicted", (counter,)),
+        OnlineClaim("u", "Unknown", "insufficient_evidence", (neutral,)),
+        OnlineClaim("n", "None", "insufficient_evidence", ()),
+    )
+    report = build_online_research_report(_ev(claims), search_run_id="r")
+    assert "1 of 5 claims marked supported" in report.bottom_line
+    assert "1 contested, 1 contradicted, 2 insufficient evidence" in report.bottom_line
+    assert all(row.certainty.value == "unavailable" for row in report.conclusion_rows)
+    assert "both supporting and contradicting" in report.conclusion_rows[1].certainty_rationale
+    assert "without supporting" in report.conclusion_rows[2].certainty_rationale
+    assert "neither supporting nor contradicting" in report.conclusion_rows[3].certainty_rationale
+    assert report.conclusion_rows[3].contradicting_or_null_evidence_ids == ("a#1",)
+    assert any("Claim u:" in gap for gap in report.missing_evidence)
+    assert any("Claim n:" in gap for gap in report.missing_evidence)
+    assert not any("Claim m:" in gap for gap in report.missing_evidence)
+
+
+def test_contested_evidence_alone_does_not_upgrade_answer_state() -> None:
+    claim = OnlineClaim(
+        "c",
+        "Mixed",
+        "contested",
+        (OnlineCitation("a#1", "supports"), OnlineCitation("b#1", "contradicts")),
+    )
+    report = build_online_research_report(_ev((claim,)), search_run_id="r")
+    assert report.research_state == "insufficient_evidence"
+    assert "1 contested" in report.bottom_line
+    assert report.conclusion_rows[0].certainty.value == "unavailable"
