@@ -143,6 +143,7 @@ def test_opt_in_cli_bridge_preserves_evidence_and_cleans_cache(
         lambda payload: payload["excerpts"][0].update(char_end=1000),
         lambda payload: payload["sources"][0].update(content_sha256="../escape"),
         lambda payload: payload["claims"][0].update(status="contradicted"),
+        lambda payload: payload.update(question="An unrelated research question?"),
     ],
 )
 def test_invalid_evidence_fails_closed_and_cleans_up(
@@ -250,7 +251,7 @@ def test_malformed_discovery_receipt_is_rejected(
 
     monkeypatch.setattr(ke_client, "_run_ke_command", damage_discovery)
     with pytest.raises(KeCommandError, match="content verification"):
-        online_research_evidence("Question")
+        online_research_evidence("What is the evidence?")
     assert all(not root.exists() for root in roots)
 
 
@@ -290,3 +291,12 @@ def test_permission_denied_on_core_launch_is_sanitized(
         online_research_evidence("Question")
     assert "secret-core-executable" not in str(exc.value)
     assert all(not root.exists() for root in roots)
+
+
+def test_request_allows_only_surrounding_question_whitespace(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, roots = _fake_cli(monkeypatch)
+    result = online_research_evidence("  What is the evidence?  ")
+    assert result.evidence.question == "What is the evidence?"
+    assert roots and all(not root.exists() for root in roots)
