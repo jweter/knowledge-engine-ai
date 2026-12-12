@@ -11,8 +11,10 @@ each exercise the real `online_research_evidence` temporary-directory lifecycle
 from __future__ import annotations
 
 import hashlib
+import importlib
 import json
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -84,6 +86,7 @@ def _fake_cli(
     *,
     with_unavailable_source: bool = False,
     retrieval_returncode: int = 0,
+    mutate: Callable[[dict[str, Any]], None] | None = None,
 ) -> list[Path]:
     temporary_roots: list[Path] = []
 
@@ -107,6 +110,8 @@ def _fake_cli(
             temporary_roots.append(output.parent)
             cache.mkdir(parents=True)
             payload, content = _bundle(with_unavailable_source=with_unavailable_source)
+            if mutate is not None:
+                mutate(payload)
             digest = payload["sources"][0]["content_sha256"]
             (cache / f"{digest}.txt").write_bytes(content.encode("utf-8"))
             output.write_text(json.dumps(payload), encoding="utf-8")
@@ -332,6 +337,78 @@ def test_wrong_question_never_releases_report_or_citation_provenance(
     roots = _fake_cli(monkeypatch)
     result = run_online_research_question("Does Y harm?")
     assert result.error_code == "online_research_bridge_failed"
+    assert result.report is None
+    assert not result.available
+    assert result.citation_provenance == {}
+    assert roots and all(not root.exists() for root in roots)
+
+
+def _add_excerpt(payload: dict[str, Any], quote: str) -> str:
+    content = "The observed effect is limited."
+    start = content.index(quote)
+    digest = hashlib.sha256(f"src1\n{start}\n{quote}".encode()).hexdigest()[:12]
+    excerpt_id = f"src1#{digest}"
+    payload["excerpts"].append(
+        {
+            "excerpt_id": excerpt_id,
+            "source_id": "src1",
+            "text": quote,
+            "char_start": start,
+            "char_end": start + len(quote),
+        }
+    )
+    return excerpt_id
+
+
+def test_report_provenance_contains_support_and_counter_evidence_but_not_unused_excerpts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def mutate(payload: dict[str, Any]) -> None:
+        counter = _add_excerpt(payload, "limited")
+        _add_excerpt(payload, "The observed")
+        claim = payload["claims"][0]
+        claim["status"] = "contested"
+        claim["citations"].append({"excerpt_id": counter, "stance": "contradicts"})
+
+    roots = _fake_cli(monkeypatch, mutate=mutate)
+    result = run_online_research_question("Does X help?")
+    assert result.error_code is None
+    assert result.report is not None
+    row = result.report.conclusion_rows[0]
+    assert row.supporting_evidence_ids and row.contradicting_or_null_evidence_ids
+    assert set(result.citation_provenance) == {
+        *row.supporting_evidence_ids,
+        *row.contradicting_or_null_evidence_ids,
+    }
+    assert roots and all(not root.exists() for root in roots)
+
+
+@pytest.mark.parametrize("missing_stance", ["supports", "contradicts"])
+def test_unresolved_citation_blocks_release(
+    monkeypatch: pytest.MonkeyPatch, missing_stance: str
+) -> None:
+    missing: list[str] = []
+
+    def mutate(payload: dict[str, Any]) -> None:
+        counter = _add_excerpt(payload, "limited")
+        claim = payload["claims"][0]
+        claim["status"] = "contested"
+        claim["citations"].append({"excerpt_id": counter, "stance": "contradicts"})
+        missing.extend(c["excerpt_id"] for c in claim["citations"] if c["stance"] == missing_stance)
+
+    roots = _fake_cli(monkeypatch, mutate=mutate)
+    module = importlib.import_module("knowledge_engine_ai.copilot.run_research_question")
+    original = module.build_citation_provenance_index
+
+    def incomplete_index(
+        sources: list[dict[str, Any]], excerpts: list[dict[str, Any]]
+    ) -> dict[str, dict[str, Any]]:
+        return {k: v for k, v in original(sources, excerpts).items() if k not in missing}
+
+    monkeypatch.setattr(module, "build_citation_provenance_index", incomplete_index)
+    result = run_online_research_question("Does X help?")
+    assert result.error_code == "online_research_citation_integrity_failed"
+    assert result.search_run_id == "run-online-1"
     assert result.report is None
     assert not result.available
     assert result.citation_provenance == {}
