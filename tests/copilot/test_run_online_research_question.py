@@ -324,3 +324,15 @@ def test_blank_question_is_rejected_before_any_core_invocation(
     assert result.error_code == "online_research_invalid_request"
     assert result.report is None
     assert calls == []
+
+
+def test_wrong_question_never_releases_report_or_citation_provenance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    roots = _fake_cli(monkeypatch)
+    result = run_online_research_question("Does Y harm?")
+    assert result.error_code == "online_research_bridge_failed"
+    assert result.report is None
+    assert not result.available
+    assert result.citation_provenance == {}
+    assert roots and all(not root.exists() for root in roots)
