@@ -43,8 +43,7 @@ def _row(claim: OnlineClaim) -> ConclusionRow:
     }[claim.status]
     why = (
         "Scientific certainty unavailable: study quality, independence, "
-        "directness and consistency have not been independently assessed. "
-        + interpretation
+        "directness and consistency have not been independently assessed. " + interpretation
     )
     return ConclusionRow(
         question_dimension=claim.claim_id,
