@@ -35,9 +35,15 @@ def _row(claim: OnlineClaim) -> ConclusionRow:
         dict.fromkeys(c.excerpt_id for c in claim.citations if c.stance == "supports")
     )
     opposing = tuple(dict.fromkeys(c.excerpt_id for c in claim.citations if c.stance != "supports"))
+    interpretation = {
+        "supported": "Core recorded supporting excerpts, not established scientific truth.",
+        "contested": "Core recorded both supporting and contradicting excerpts.",
+        "contradicted": "Core recorded contradicting excerpts without supporting excerpts.",
+        "insufficient_evidence": "Core recorded neither supporting nor contradicting excerpts.",
+    }[claim.status]
     why = (
         "Scientific certainty unavailable: study quality, independence, "
-        "directness and consistency have not been independently assessed."
+        "directness and consistency have not been independently assessed. " + interpretation
     )
     return ConclusionRow(
         question_dimension=claim.claim_id,
@@ -124,7 +130,15 @@ def build_online_research_report(
         missing.append(
             f"{len(evidence.claims) - MAX_REPORT_CLAIMS} claims omitted by the report bound."
         )
-    supported = [r for r in rows if r.conclusion.startswith("[supported]")]
+    supported = sum(c.status == "supported" for c in claims)
+    contested = sum(c.status == "contested" for c in claims)
+    contradicted = sum(c.status == "contradicted" for c in claims)
+    insufficient = sum(c.status == "insufficient_evidence" for c in claims)
+    missing.extend(
+        f"Claim {c.claim_id}: no supporting or contradicting excerpt was recorded."
+        for c in claims
+        if c.status == "insufficient_evidence"
+    )
     state = ResearchState.PARTIAL_ANSWER if supported else ResearchState.INSUFFICIENT_EVIDENCE
     retrieved = sum(s.status == "retrieved" for s in evidence.sources)
     cited = tuple(
@@ -139,7 +153,9 @@ def build_online_research_report(
         schema_version=RESEARCH_REPORT_SCHEMA_VERSION,
         question=evidence.question,
         bottom_line=(
-            f"{len(supported)} of {len(rows)} claims marked supported; "
+            f"{supported} of {len(rows)} claims marked supported; "
+            f"{contested} contested, {contradicted} contradicted, "
+            f"{insufficient} insufficient evidence; "
             f"{retrieved} of {len(evidence.sources)} sources retrieved; "
             "no synthesized answer was produced."
         ),
