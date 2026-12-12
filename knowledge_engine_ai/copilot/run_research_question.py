@@ -32,6 +32,8 @@ from pathlib import Path
 from typing import Any
 
 from knowledge_engine_ai.copilot.citation_provenance import build_citation_provenance_index
+from knowledge_engine_ai.copilot.cited_excerpt_ids import extract_cited_excerpt_ids
+from knowledge_engine_ai.copilot.cited_provenance_subset import select_cited_provenance
 from knowledge_engine_ai.copilot.discovery_policy import (
     DiscoveryAugmentationResult,
     FederatedDiscoveryPolicy,
@@ -60,6 +62,7 @@ from knowledge_engine_ai.copilot.stage_updates import (
     ResearchStageNotifier,
     ResearchStageUpdate,
 )
+from knowledge_engine_ai.copilot.unresolved_citations import find_unresolved_citations
 from knowledge_engine_ai.execution import ExecutionBudget, ExecutionBudgetExceeded
 from knowledge_engine_ai.ke_client import KeCommandError, online_research_evidence
 from knowledge_engine_ai.llm import LocalLLM, LocalLLMError
@@ -386,6 +389,7 @@ def run_research_question(
 
 _ONLINE_RESEARCH_INVALID_REQUEST = "online_research_invalid_request"
 _ONLINE_RESEARCH_BRIDGE_FAILED = "online_research_bridge_failed"
+_ONLINE_RESEARCH_CITATION_FAILED = "online_research_citation_integrity_failed"
 
 
 @dataclass(frozen=True)
@@ -510,15 +514,24 @@ def run_online_research_question(
             error_code=_ONLINE_RESEARCH_INVALID_REQUEST,
         )
 
+    provenance = build_citation_provenance_index(
+        [asdict(source) for source in bridge_result.evidence.sources],
+        [asdict(excerpt) for excerpt in bridge_result.evidence.excerpts],
+    )
+    cited = extract_cited_excerpt_ids([asdict(row) for row in report.conclusion_rows])
+    if find_unresolved_citations(cited, provenance):
+        return OnlineResearchQuestionResult(
+            question=question,
+            report=None,
+            search_run_id=bridge_result.search_run_id,
+            error_code=_ONLINE_RESEARCH_CITATION_FAILED,
+        )
     return OnlineResearchQuestionResult(
         question=question,
         report=report,
         search_run_id=bridge_result.search_run_id,
         error_code=None,
-        citation_provenance=build_citation_provenance_index(
-            [asdict(source) for source in bridge_result.evidence.sources],
-            [asdict(excerpt) for excerpt in bridge_result.evidence.excerpts],
-        ),
+        citation_provenance=select_cited_provenance(provenance, cited),
     )
 
 
