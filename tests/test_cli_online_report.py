@@ -143,6 +143,28 @@ def test_provenance_output_resolves_citations(
     assert source["url"] == "https://e.org/1" and source["content_sha256"] == SHA
 
 
+def test_provenance_output_includes_the_shared_citation_index(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _stub(
+        monkeypatch,
+        OnlineResearchEvidenceResult(_evidence((_claim(),), (_source(),)), "run-1"),
+    )
+    out = tmp_path / "prov.json"
+    result = CliRunner().invoke(app, ["online-report", "Q?", "--provenance-output", str(out)])
+    assert result.exit_code == 0
+    prov = json.loads(out.read_text(encoding="utf-8"))
+    cited = json.loads(result.stdout)["conclusion_rows"][0]["supporting_evidence_ids"][0]
+    assert prov["citation_provenance"][cited] == {
+        "source_id": "s1",
+        "url": "https://e.org/1",
+        "provider": "pubmed",
+        "retrieved_at": "2026-01-01T00:00:00+00:00",
+        "title": None,
+    }
+    assert set(prov) == {"search_run_id", "sources", "excerpts", "citation_provenance"}
+
+
 def test_unwritable_provenance_path_fails_without_report(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

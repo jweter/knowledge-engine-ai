@@ -27,6 +27,7 @@ import typer
 from rich.console import Console
 from rich.markup import escape
 
+from knowledge_engine_ai.copilot.citation_provenance import build_citation_provenance_index
 from knowledge_engine_ai.copilot.discovery_policy import (
     DiscoveryAugmentationResult,
     DiscoveryPolicyError,
@@ -986,10 +987,16 @@ def online_report_command(
         sys.stderr.write(f"Error: {exc}\n")
         raise typer.Exit(1) from exc
     if provenance_output is not None:
+        sources = [dataclasses.asdict(x) for x in result.evidence.sources]
+        excerpts = [dataclasses.asdict(x) for x in result.evidence.excerpts]
         provenance = {
             "search_run_id": result.search_run_id,
-            "sources": [dataclasses.asdict(x) for x in result.evidence.sources],
-            "excerpts": [dataclasses.asdict(x) for x in result.evidence.excerpts],
+            "sources": sources,
+            "excerpts": excerpts,
+            # The same excerpt_id -> {source_id, url, provider, retrieved_at, title} join that
+            # run_online_research_question() returns, so a shell caller and a Python caller
+            # resolve citations identically. Additive: the raw lists above are unchanged.
+            "citation_provenance": build_citation_provenance_index(sources, excerpts),
         }
         try:
             provenance_output.write_text(
