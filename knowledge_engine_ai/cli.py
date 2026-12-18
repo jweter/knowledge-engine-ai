@@ -33,6 +33,10 @@ from knowledge_engine_ai.copilot.discovery_policy import (
     DiscoveryPolicyError,
     FederatedDiscoveryPolicy,
 )
+from knowledge_engine_ai.copilot.online_claims import (
+    DRAWN_CLAIMS_LIMITATION,
+    draw_online_claims,
+)
 from knowledge_engine_ai.copilot.online_report import build_online_research_report
 from knowledge_engine_ai.copilot.research_freshness import (
     DEFAULT_MAX_AGE_SECONDS,
@@ -965,16 +969,34 @@ def online_report_command(
             ),
         ),
     ] = None,
+    draw_claims: Annotated[
+        bool,
+        typer.Option(
+            "--draw-claims",
+            help=(
+                "Draw claims from the retrieved excerpts with a local Ollama model "
+                "(--llm-model or KE_AI_LLM_MODEL). Without it Core supplies no claims and "
+                "the report cites nothing. Proposals with unknown citations or wording absent "
+                "from the cited text are dropped and listed."
+            ),
+        ),
+    ] = False,
+    llm_model: LlmModelOption = None,
+    ollama_host: OllamaHostOption = None,
 ) -> None:
     """Opt-in one-request Research Report from Core online evidence (JSON on stdout).
 
-    Needs neither an indexed corpus nor Ollama. Composes
+    Needs no indexed corpus, and Ollama only with --draw-claims. Composes
     `ke_client.online_research_evidence()` with the deterministic online report
-    projection. On bridge failure, rejection, or time-budget exhaustion nothing
-    is written to stdout and the exit code is 1; no report is fabricated. An
-    empty bundle yields an explicit insufficient-evidence report.
+    projection. On bridge failure, rejection, unreadable model output, or time-budget
+    exhaustion nothing is written to stdout and the exit code is 1; no report is
+    fabricated. An empty bundle yields an explicit insufficient-evidence report.
     """
 
+    model = llm_model or os.environ.get("KE_AI_LLM_MODEL")
+    if draw_claims and model is None:
+        sys.stderr.write("Error: --draw-claims requires --llm-model or KE_AI_LLM_MODEL.\n")
+        raise typer.Exit(1)
     try:
         result = online_research_evidence(
             question,
@@ -982,8 +1004,23 @@ def online_report_command(
             providers=providers,
             execution_budget=ExecutionBudget.from_timeout(timeout_seconds),
         )
-        report = build_online_research_report(result.evidence, search_run_id=result.search_run_id)
-    except (KeCommandError, ValueError) as exc:
+        evidence = result.evidence
+        rejected: tuple[str, ...] = ()
+        if draw_claims and model is not None:
+            host = ollama_host or os.environ.get("KE_AI_OLLAMA_HOST") or DEFAULT_OLLAMA_HOST
+            drawn = draw_online_claims(evidence, OllamaLLM(model=model, host=host))
+            evidence, rejected = drawn.evidence, drawn.dropped
+        report = build_online_research_report(evidence, search_run_id=result.search_run_id)
+        if draw_claims:
+            report = dataclasses.replace(
+                report,
+                limitations=(*report.limitations, DRAWN_CLAIMS_LIMITATION),
+                missing_evidence=(
+                    *report.missing_evidence,
+                    *(f"Model {reason}" for reason in rejected),
+                ),
+            )
+    except (KeCommandError, ValueError, LocalLLMError) as exc:
         sys.stderr.write(f"Error: {exc}\n")
         raise typer.Exit(1) from exc
     if provenance_output is not None:
