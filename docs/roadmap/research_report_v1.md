@@ -54,6 +54,24 @@ against a stubbed Core CLI, asserting both the produced `ResearchReport` (or
 stable error code) and that Core's temporary retrieved content and discovery
 ledger are actually removed in every case.
 
+Claim drawing (2026-12-18): a real single-request run showed that Core's online
+research returns verified sources and excerpts but no claims, so the report said
+"Core supplied no claims" and cited nothing. `ke-ai online-report --draw-claims
+--llm-model <name>` (`copilot/online_claims.py`) adds the missing analysis step,
+opt-in and local: an Ollama model proposes claims that cite excerpt IDs with a
+stance. A proposal is kept only if every kept citation names a retrieved excerpt,
+its stance is known, it is at most 400 characters, and at least half of its
+content words occur in the excerpts it cites. Everything else is dropped and
+listed in `missing_evidence`. Status is computed from the surviving citations
+(supports plus contradicts is `contested`), never taken from the model, Core's
+own claims are never replaced, and unreadable model output or an unreachable
+model exits 1 with no report. Limits: the word-overlap check cannot judge whether
+an excerpt really supports a claim, so stance quality is the model's; the report
+says so in `limitations`, and certainty stays `unavailable`. First live run
+(2026-12-18, arXiv, `qwen2.5-coder:1.5b`, 3 of 3 sources retrieved, 18 s) produced
+one claim citing six real excerpts, with the weak excerpt choice from arXiv
+abstract pages visible in the result. This proves the wiring, not report quality.
+
 Web-contract verification performed for this integration (2026-11-14):
 read `knowledge-engine-web`'s actual current structured-report consumption at
 commit `1927bca933fa1485b73aca53f06cd8154e0b811e` —
