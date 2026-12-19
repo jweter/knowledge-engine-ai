@@ -151,12 +151,18 @@ def draw_online_claims(
         citations: dict[str, str] = {}
         raw_citations = raw.get("citations")
         for item in raw_citations if isinstance(raw_citations, list) else []:
+            if not isinstance(item, Mapping):
+                continue
+            excerpt_id, stance = item.get("excerpt_id"), item.get("stance")
+            # Model output is untrusted: lists or objects here are unhashable, so check
+            # the type before any membership test and drop only the malformed citation.
             if (
-                isinstance(item, Mapping)
-                and item.get("excerpt_id") in texts
-                and item.get("stance") in _STANCES
+                isinstance(excerpt_id, str)
+                and isinstance(stance, str)
+                and excerpt_id in texts
+                and stance in _STANCES
             ):
-                citations.setdefault(item["excerpt_id"], item["stance"])
+                citations.setdefault(excerpt_id, stance)
         if not citations:
             dropped.append(f"{label}: no citation names a retrieved excerpt")
             continue

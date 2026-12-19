@@ -1010,11 +1010,20 @@ def online_report_command(
             host = ollama_host or os.environ.get("KE_AI_OLLAMA_HOST") or DEFAULT_OLLAMA_HOST
             drawn = draw_online_claims(evidence, OllamaLLM(model=model, host=host))
             evidence, rejected = drawn.evidence, drawn.dropped
-        report = build_online_research_report(evidence, search_run_id=result.search_run_id)
+        model_drew = draw_claims and not result.evidence.claims and bool(evidence.claims)
+        report = build_online_research_report(
+            evidence,
+            search_run_id=result.search_run_id,
+            model_drawn_claims_note=DRAWN_CLAIMS_LIMITATION if model_drew else None,
+        )
         if draw_claims:
             report = dataclasses.replace(
                 report,
-                limitations=(*report.limitations, DRAWN_CLAIMS_LIMITATION),
+                limitations=(
+                    report.limitations
+                    if model_drew
+                    else (*report.limitations, DRAWN_CLAIMS_LIMITATION)
+                ),
                 missing_evidence=(
                     *report.missing_evidence,
                     *(f"Model {reason}" for reason in rejected),

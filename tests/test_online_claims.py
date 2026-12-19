@@ -268,3 +268,68 @@ def test_cli_model_failure_writes_no_report(
     _stub_model(monkeypatch, reply)
     result = CliRunner().invoke(app, ["online-report", "Q?", "--draw-claims", "--llm-model", "m"])
     assert result.exit_code == 1 and result.stdout == ""
+
+
+@pytest.mark.parametrize(
+    "bad_citation",
+    [
+        {"excerpt_id": [], "stance": "supports"},
+        {"excerpt_id": "a#1", "stance": {}},
+        {"excerpt_id": {"x": 1}, "stance": ["supports"]},
+        {"excerpt_id": None, "stance": None},
+        "a#1",
+    ],
+)
+def test_a_malformed_citation_is_dropped_without_aborting_the_other_proposals(
+    bad_citation: Any,
+) -> None:
+    broken = {"claim": "Retrieval reduced hallucination rates.", "citations": [bad_citation]}
+    good = _claim("Retrieval reduced hallucination rates overall.", ("a#1", "supports"))
+    drawn = draw_online_claims(_evidence(), FakeLLM(_reply(broken, good)))
+    assert [c.text for c in drawn.evidence.claims] == [
+        "Retrieval reduced hallucination rates overall."
+    ]
+    assert drawn.dropped == ("proposal 1: no citation names a retrieved excerpt",)
+
+
+def test_the_report_credits_drawn_claims_to_the_model_not_to_core() -> None:
+    good = _claim("Retrieval reduced hallucination rates.", ("a#1", "supports"))
+    evidence = draw_online_claims(_evidence(), FakeLLM(_reply(good))).evidence
+    report = build_online_research_report(
+        evidence, search_run_id="r", model_drawn_claims_note=DRAWN_CLAIMS_LIMITATION
+    )
+    assert report.limitations[0] == DRAWN_CLAIMS_LIMITATION
+    assert not any("no LLM synthesis" in text for text in report.limitations)
+    rationale = report.conclusion_rows[0].certainty_rationale
+    assert "Core recorded" not in rationale and "A local model proposed" in rationale
+
+
+def test_without_the_note_the_report_still_credits_core() -> None:
+    claim = OnlineClaim("c1", "A claim.", "supported", (OnlineCitation("a#1", "supports"),))
+    report = build_online_research_report(_evidence((claim,)), search_run_id="r")
+    assert "no LLM synthesis" in report.limitations[0]
+    assert "Core recorded" in report.conclusion_rows[0].certainty_rationale
+
+
+def test_cli_drawn_claims_report_has_one_provenance_limitation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _stub_core(monkeypatch)
+    good = _claim("Retrieval reduced hallucination rates.", ("a#1", "supports"))
+    _stub_model(monkeypatch, _reply(good))
+    result = CliRunner().invoke(app, ["online-report", "Q?", "--draw-claims", "--llm-model", "m"])
+    payload = json.loads(result.stdout)
+    assert payload["limitations"].count(DRAWN_CLAIMS_LIMITATION) == 1
+    assert not any("no LLM synthesis" in t for t in payload["limitations"])
+    assert "Core recorded" not in payload["conclusion_rows"][0]["certainty_rationale"]
+
+
+def test_cli_when_the_model_draws_nothing_the_report_stays_a_core_projection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _stub_core(monkeypatch)
+    _stub_model(monkeypatch, _reply())
+    result = CliRunner().invoke(app, ["online-report", "Q?", "--draw-claims", "--llm-model", "m"])
+    payload = json.loads(result.stdout)
+    assert DRAWN_CLAIMS_LIMITATION in payload["limitations"]
+    assert any("no LLM synthesis" in t for t in payload["limitations"])

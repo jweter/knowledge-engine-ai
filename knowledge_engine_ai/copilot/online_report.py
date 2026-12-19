@@ -28,7 +28,7 @@ _NOT_ASSESSED = "Directness of the cited excerpts to the question was not assess
 _ACCEPTED_PROVIDER_OUTCOMES = frozenset({"success", "empty"})
 
 
-def _row(claim: OnlineClaim) -> ConclusionRow:
+def _row(claim: OnlineClaim, *, drawn_by_model: bool = False) -> ConclusionRow:
     # Keep each cited excerpt once per stance; repeating one citation must not
     # inflate support or counter-evidence in the rendered report.
     supporting = tuple(
@@ -41,6 +41,9 @@ def _row(claim: OnlineClaim) -> ConclusionRow:
         "contradicted": "Core recorded contradicting excerpts without supporting excerpts.",
         "insufficient_evidence": "Core recorded neither supporting nor contradicting excerpts.",
     }[claim.status]
+    if drawn_by_model:
+        # The claim, its citations and their stances came from a local model, not Core.
+        interpretation = interpretation.replace("Core recorded", "A local model proposed")
     why = (
         "Scientific certainty unavailable: study quality, independence, "
         "directness and consistency have not been independently assessed. " + interpretation
@@ -112,13 +115,22 @@ def _provider_coverage(
 
 
 def build_online_research_report(
-    evidence: ContentCheckedOnlineEvidence, *, search_run_id: str
+    evidence: ContentCheckedOnlineEvidence,
+    *,
+    search_run_id: str,
+    model_drawn_claims_note: str | None = None,
 ) -> ResearchReport:
-    """Project online evidence into the stable report contract, bounded and lossless on IDs."""
+    """Project online evidence into the stable report contract, bounded and lossless on IDs.
+
+    `model_drawn_claims_note` is passed only when the claims were drawn by a local model
+    rather than supplied by Core. It replaces the Core-authority wording in the report
+    (the projection limitation and each row's interpretation) so no consumer is told Core
+    recorded what a model proposed.
+    """
     if not isinstance(search_run_id, str) or not search_run_id.strip():
         raise ValueError("search_run_id must be non-empty text.")
     claims = evidence.claims[:MAX_REPORT_CLAIMS]
-    rows = tuple(_row(c) for c in claims)
+    rows = tuple(_row(c, drawn_by_model=model_drawn_claims_note is not None) for c in claims)
     missing: list[str] = [
         f"Source {s.source_id} {s.status}: {s.failure_reason}"
         for s in evidence.sources
@@ -176,7 +188,7 @@ def build_online_research_report(
         indexed_before_run_evidence_ids=(),
         acquired_during_run_evidence_ids=cited,
         limitations=(
-            "Deterministic projection of Core claims; no LLM synthesis.",
+            model_drawn_claims_note or "Deterministic projection of Core claims; no LLM synthesis.",
             *coverage_notes,
         ),
         session_id=search_run_id,
