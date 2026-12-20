@@ -55,3 +55,12 @@ def test_with_reserved_tail_rejects_invalid_values(value: float) -> None:
 
     with pytest.raises(ValueError, match="finite non-negative"):
         budget.with_reserved_tail(value)
+
+
+@pytest.mark.parametrize("deadline", [math.nan, math.inf, -math.inf])
+def test_direct_nonfinite_deadline_fails_closed(deadline: float) -> None:
+    budget = ExecutionBudget(deadline_monotonic=deadline)
+    with pytest.raises(ExecutionBudgetExceeded):
+        budget.remaining_seconds()
+    with pytest.raises(ExecutionBudgetExceeded):
+        budget.with_reserved_tail(1.0).remaining_seconds()

@@ -29,7 +29,7 @@ class ExecutionBudget:
         """Return remaining wall-clock time or fail before starting more work."""
 
         remaining = self.deadline_monotonic - time.monotonic()
-        if remaining <= 0:
+        if not math.isfinite(remaining) or remaining <= 0:
             raise ExecutionBudgetExceeded(
                 "Research Copilot exceeded its configured execution time limit."
             )
