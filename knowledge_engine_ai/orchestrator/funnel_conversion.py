@@ -58,8 +58,19 @@ class FunnelConversion:
     links: tuple[StageConversion, ...]
     largest_drop_off: StageConversion | None
 
+    @property
+    def largest_relative_drop_off(self) -> StageConversion | None:
+        """Highest fraction lost among consistent losses; preserve pipeline order on ties."""
+        return max(
+            (link for link in self.links if link.consistent and link.entered > 0 and link.lost > 0),
+            key=lambda link: link.lost / link.entered,
+            default=None,
+        )
+
     def to_dict(self) -> dict[str, object]:
+        relative = self.largest_relative_drop_off
         return {
+            "largest_relative_drop_off": relative.to_dict() if relative else None,
             "links": [link.to_dict() for link in self.links],
             "largest_drop_off": (
                 self.largest_drop_off.to_dict() if self.largest_drop_off is not None else None
