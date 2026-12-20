@@ -317,3 +317,38 @@ def test_grounded_completion_requires_acquisition_enabled_discovery_policy(tmp_p
             discovery_policy=discovery_policy,
             grounded_completion_policy=completion_policy,
         )
+
+
+def test_grounded_completion_requires_federated_discovery_before_creating_session(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ledger_root = tmp_path / "ledger"
+    repository = _repository()
+    discovery_policy = FederatedDiscoveryPolicy(
+        ledger_root=ledger_root,
+        enable_acquisition_plan=True,
+        enable_federated_discovery=False,
+        enable_citation_snowball=False,
+    )
+    completion_policy = GroundedCompletionPolicy(
+        ledger_root=ledger_root,
+        papers_dir=tmp_path / "papers",
+        grounding_model="fake",
+    )
+
+    def unexpected_workflow(*args: object, **kwargs: object) -> WorkflowResult:
+        raise AssertionError("Invalid configuration must not start retrieval.")
+
+    monkeypatch.setattr(run_module, "run_fixed_evidence_workflow", unexpected_workflow)
+    with pytest.raises(ValueError, match="enable_federated_discovery=True"):
+        run_module.run_research_question(
+            "unknown domain with no indexed evidence",
+            session_repository=repository,
+            session_id="invalid-policy",
+            sources=tmp_path / "sources.csv",
+            evidence=tmp_path / "evidence.jsonl",
+            llm=_FakeLLM("unused"),
+            discovery_policy=discovery_policy,
+            grounded_completion_policy=completion_policy,
+        )
+    assert repository.get_session("invalid-policy") is None

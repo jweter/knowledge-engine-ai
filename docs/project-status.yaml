@@ -102,7 +102,7 @@ secondary_track:
   roadmap_file: "docs/roadmap/general_question_research_loop_v1.md"
   tracking_issue: "#69"
   note: "GQR remains the execution foundation under Research Report v1: indexed retrieval -> bounded discovery -> acquisition -> grounded extraction/promotion -> original-question re-retrieval -> synthesis -> verification -> Research ISA close. Continue GQR work when the real acceptance path proves it blocks report quality or Monster completion."
-  known_remaining_work: "Issue #87 remains the explicit critical-path tracker for automatic extraction/promotion and re-retrieval. Treat it as a demonstrated blocker only when exact-current local-runtime evidence shows that stage is incomplete or failing; do not regress to assumption-driven rewrites."
+  known_remaining_work: "Issue #87 remains the explicit critical-path tracker for automatic extraction/promotion and re-retrieval. Treat it as a demonstrated blocker only when exact-current local-runtime evidence shows that stage is incomplete or failing; do not regress to assumption-driven rewrites. Grounded-completion configuration now requires federated discovery alongside acquisition planning to avoid an impossible bounded research path (#86); deployed acceptance remains open."
 
 next_continuation:
   priority: "P1-local-product-acceptance"

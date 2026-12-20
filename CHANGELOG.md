@@ -12,6 +12,9 @@ and uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Reject grounded-completion policies that disable federated discovery before creating
+  a research session; an impossible acquisition path must not masquerade as a completed
+  bounded research attempt (#86).
 - Online reports omit uncited claim text from conclusion rows and disclose the
   missing citation instead of presenting it as grounded evidence.
 - `ConclusionRow` now rejects an evidence ID classified as both supporting and
