@@ -254,3 +254,19 @@ def test_obtained_without_a_plan_counts_only_acquisition_results() -> None:
     stages = {link.to_stage: link for link in compute_funnel_conversion(report).links}
 
     assert stages["draft_items"].entered == 5
+
+
+def test_relative_bottleneck_differs_from_absolute_loss() -> None:
+    report = _report(federated=100, plan=_plan(resolved=20, indexed=0, eligible=1))
+    result = compute_funnel_conversion(report)
+    assert result.largest_drop_off == result.links[0]
+    assert result.largest_relative_drop_off == result.links[1]
+    assert result.to_dict()["largest_relative_drop_off"] == result.links[1].to_dict()
+
+
+def test_relative_loss_ignores_expansion_and_preserves_first_tie() -> None:
+    report = _report(federated=8, plan=_plan(resolved=4, indexed=0, eligible=2))
+    result = compute_funnel_conversion(report)
+    assert result.largest_relative_drop_off == result.links[0]
+    expanded = _report(federated=0, plan=_plan(resolved=2, indexed=2, eligible=0))
+    assert compute_funnel_conversion(expanded).to_dict()["largest_relative_drop_off"] is None
