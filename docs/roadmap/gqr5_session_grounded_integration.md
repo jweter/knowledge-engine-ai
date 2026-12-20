@@ -44,8 +44,9 @@ Grounded completion remains opt-in because it can perform network acquisition, w
 Supplying `grounded_completion_policy` requires:
 
 1. a `discovery_policy`;
-2. `discovery_policy.enable_acquisition_plan=True`; and
-3. the discovery and grounded-completion policies to use the same `ledger_root`.
+2. `discovery_policy.enable_acquisition_plan=True`;
+3. `discovery_policy.enable_federated_discovery=True` (the acquisition plan must resolve candidates from a federated discovery run); and
+4. the discovery and grounded-completion policies to use the same `ledger_root`.
 
 The configuration is checked before a ResearchSession is created. This prevents a run from beginning with an impossible acquisition configuration and prevents a completion step from resolving candidates against a different federated-search ledger than the discovery step that produced them.
 

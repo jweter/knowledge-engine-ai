@@ -547,6 +547,10 @@ def _validate_grounded_completion_configuration(
         raise ValueError(
             "grounded_completion_policy requires discovery_policy.enable_acquisition_plan=True."
         )
+    if not discovery_policy.enable_federated_discovery:
+        raise ValueError(
+            "grounded_completion_policy requires discovery_policy.enable_federated_discovery=True."
+        )
     discovery_ledger = discovery_policy.ledger_root.resolve(strict=False)
     completion_ledger = grounded_completion_policy.ledger_root.resolve(strict=False)
     if discovery_ledger != completion_ledger:
