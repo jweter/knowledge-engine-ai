@@ -129,7 +129,8 @@ def build_online_research_report(
     """
     if not isinstance(search_run_id, str) or not search_run_id.strip():
         raise ValueError("search_run_id must be non-empty text.")
-    claims = evidence.claims[:MAX_REPORT_CLAIMS]
+    selected_claims = evidence.claims[:MAX_REPORT_CLAIMS]
+    claims = tuple(c for c in selected_claims if c.citations)
     rows = tuple(_row(c, drawn_by_model=model_drawn_claims_note is not None) for c in claims)
     missing: list[str] = [
         f"Source {s.source_id} {s.status}: {s.failure_reason}"
@@ -142,6 +143,11 @@ def build_online_research_report(
         missing.append(
             f"{len(evidence.claims) - MAX_REPORT_CLAIMS} claims omitted by the report bound."
         )
+    missing.extend(
+        f"Claim {c.claim_id}: no excerpt was cited; claim omitted from conclusions."
+        for c in selected_claims
+        if not c.citations
+    )
     supported = sum(c.status == "supported" for c in claims)
     contested = sum(c.status == "contested" for c in claims)
     contradicted = sum(c.status == "contradicted" for c in claims)

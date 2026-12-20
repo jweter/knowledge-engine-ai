@@ -82,7 +82,8 @@ def test_contested_single_source_and_empty_are_disclosed() -> None:
 
 def test_bounded_and_serializable_and_rejects_blank_run_id() -> None:
     claims = tuple(
-        OnlineClaim(f"c{i}", "T", "insufficient_evidence", ()) for i in range(MAX_REPORT_CLAIMS + 3)
+        OnlineClaim(f"c{i}", "T", "supported", (OnlineCitation("a#1", "supports"),))
+        for i in range(MAX_REPORT_CLAIMS + 3)
     )
     r = build_online_research_report(_ev(claims), search_run_id="r")
     assert len(r.conclusion_rows) == MAX_REPORT_CLAIMS
@@ -252,16 +253,28 @@ def test_report_distinguishes_four_claim_states_without_inventing_certainty() ->
         OnlineClaim("n", "None", "insufficient_evidence", ()),
     )
     report = build_online_research_report(_ev(claims), search_run_id="r")
-    assert "1 of 5 claims marked supported" in report.bottom_line
-    assert "1 contested, 1 contradicted, 2 insufficient evidence" in report.bottom_line
+    assert "1 of 4 claims marked supported" in report.bottom_line
+    assert "1 contested, 1 contradicted, 1 insufficient evidence" in report.bottom_line
     assert all(row.certainty.value == "unavailable" for row in report.conclusion_rows)
     assert "both supporting and contradicting" in report.conclusion_rows[1].certainty_rationale
     assert "without supporting" in report.conclusion_rows[2].certainty_rationale
     assert "neither supporting nor contradicting" in report.conclusion_rows[3].certainty_rationale
     assert report.conclusion_rows[3].contradicting_or_null_evidence_ids == ("a#1",)
     assert any("Claim u:" in gap for gap in report.missing_evidence)
-    assert any("Claim n:" in gap for gap in report.missing_evidence)
+    assert any("Claim n: no excerpt was cited" in gap for gap in report.missing_evidence)
+    assert all(row.question_dimension != "n" for row in report.conclusion_rows)
     assert not any("Claim m:" in gap for gap in report.missing_evidence)
+
+
+def test_uncited_factual_claim_is_disclosed_without_releasing_its_text() -> None:
+    claim = OnlineClaim(
+        "uncited", "A one-year trial proves this effect.", "insufficient_evidence", ()
+    )
+    report = build_online_research_report(_ev((claim,)), search_run_id="r")
+    assert report.conclusion_rows == ()
+    assert "A one-year trial" not in report.to_json()
+    assert any("Claim uncited: no excerpt was cited" in gap for gap in report.missing_evidence)
+    assert report.research_state == "insufficient_evidence"
 
 
 def test_contested_evidence_alone_does_not_upgrade_answer_state() -> None:

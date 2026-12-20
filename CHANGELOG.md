@@ -12,6 +12,8 @@ and uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Online reports omit uncited claim text from conclusion rows and disclose the
+  missing citation instead of presenting it as grounded evidence.
 - `ConclusionRow` now rejects an evidence ID classified as both supporting and
   contradicting/null in `__post_init__`, closing a gap where the deterministic
   online-evidence report projection (`online_report.build_online_research_report`)

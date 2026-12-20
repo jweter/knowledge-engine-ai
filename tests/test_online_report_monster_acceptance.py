@@ -244,12 +244,12 @@ def test_monster_case_online_report_separates_dimensions_and_preserves_evidence_
     assert report.question == MONSTER_CASE.question
     assert report.session_id == "monster-online-acceptance-1"
 
-    # Every required golden-case dimension gets its own conclusion row -- no
-    # merging acute/chronic, direct/indirect, or Monster/class-level dimensions
-    # into one averaged conclusion.
+    # Cited dimensions stay separate. The uncited missing-evidence claim is
+    # disclosed as a gap instead of being presented as a grounded conclusion.
     dimensions = [row.question_dimension for row in report.conclusion_rows]
-    assert dimensions == list(MONSTER_CASE.required_dimensions)
-    assert len(set(dimensions)) == len(MONSTER_CASE.required_dimensions)
+    assert dimensions == list(MONSTER_CASE.required_dimensions[:-1])
+    assert len(set(dimensions)) == len(dimensions)
+    assert any("Claim certainty_and_missing_evidence:" in m for m in report.missing_evidence)
     for row in report.conclusion_rows:
         assert row.certainty_rationale.strip()
 
@@ -287,10 +287,7 @@ def test_monster_case_online_report_separates_dimensions_and_preserves_evidence_
     # The missing direct one-year Monster trial is stated explicitly in the
     # report-level missing-evidence disclosure, and no claim asserts that a
     # one-year Monster trial exists.
-    certainty_row = by_dim["certainty_and_missing_evidence"]
-    assert certainty_row.certainty == ReportCertainty.UNAVAILABLE
-    assert certainty_row.supporting_evidence_ids == ()
-    assert "no direct approximately-one-year" in certainty_row.conclusion.lower()
+    assert "certainty_and_missing_evidence" not in by_dim
     assert any(
         _MISSING_ONE_YEAR_SOURCE_ID in m and "no direct" in m.lower()
         for m in report.missing_evidence
