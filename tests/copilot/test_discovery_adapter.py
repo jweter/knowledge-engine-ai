@@ -229,3 +229,16 @@ def test_adapter_can_execute_every_compiled_variant(tmp_path: Path) -> None:
     assert calls == len(plan.query_variants)
     assert result.all_variants_executed is True
     assert result.omitted_variant_ids == ()
+
+
+@pytest.mark.parametrize(
+    "field", ["max_variant_calls", "max_provider_attempts", "per_variant_limit"]
+)
+@pytest.mark.parametrize("invalid", [True, 1.5, "2", None])
+def test_budget_rejects_non_integer_counts(field: str, invalid: object) -> None:
+    from typing import Any
+
+    counts: dict[str, Any] = {"max_variant_calls": 1, "max_provider_attempts": 1}
+    counts[field] = invalid
+    with pytest.raises(ValueError, match=field):
+        DiscoveryAdapterBudget(**counts)

@@ -52,6 +52,10 @@ class DiscoveryAdapterBudget:
     per_variant_limit: int = 20
 
     def __post_init__(self) -> None:
+        for field in ("max_variant_calls", "max_provider_attempts", "per_variant_limit"):
+            value = getattr(self, field)
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise ValueError(f"{field} must be an integer.")
         if not 1 <= self.max_variant_calls <= MAX_TOTAL_VARIANTS:
             raise ValueError(f"max_variant_calls must be between 1 and {MAX_TOTAL_VARIANTS}.")
         if not 1 <= self.max_provider_attempts <= MAX_PROVIDER_ATTEMPTS:
