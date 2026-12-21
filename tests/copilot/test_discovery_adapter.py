@@ -231,7 +231,9 @@ def test_adapter_can_execute_every_compiled_variant(tmp_path: Path) -> None:
     assert result.omitted_variant_ids == ()
 
 
-@pytest.mark.parametrize("field", ["max_variant_calls", "max_provider_attempts", "per_variant_limit"])
+@pytest.mark.parametrize(
+    "field", ["max_variant_calls", "max_provider_attempts", "per_variant_limit"]
+)
 @pytest.mark.parametrize("invalid", [True, 1.5, "2", None])
 def test_budget_rejects_non_integer_counts(field: str, invalid: object) -> None:
     from typing import Any
