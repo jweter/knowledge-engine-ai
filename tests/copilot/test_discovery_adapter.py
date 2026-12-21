@@ -242,3 +242,13 @@ def test_budget_rejects_non_integer_counts(field: str, invalid: object) -> None:
     counts[field] = invalid
     with pytest.raises(ValueError, match=field):
         DiscoveryAdapterBudget(**counts)
+
+
+@pytest.mark.parametrize("bad", ["pubmed", b"abc", (None,), ([],), ("pubmed", 1)])
+def test_invalid_provider_collection(bad: object) -> None:
+    from typing import cast
+
+    from knowledge_engine_ai.copilot.discovery_adapter import _validate_providers
+
+    with pytest.raises(ValueError, match="provider names"):
+        _validate_providers(cast(tuple[str, ...], bad))

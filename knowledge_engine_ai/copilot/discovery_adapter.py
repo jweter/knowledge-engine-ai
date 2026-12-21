@@ -261,6 +261,10 @@ def _select_variants(plan: GeneralQueryPlan, max_variant_calls: int) -> tuple[Qu
 
 
 def _validate_providers(providers: tuple[str, ...]) -> None:
+    if isinstance(providers, (str, bytes)) or any(
+        not isinstance(provider, str) for provider in providers
+    ):
+        raise ValueError("Expected a collection of provider names, not a scalar or non-string.")
     if not providers:
         raise ValueError("Discovery adapter requires an explicit non-empty provider set.")
     if len(providers) > MAX_DISCOVERY_PROVIDERS:
