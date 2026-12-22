@@ -254,9 +254,9 @@ def test_invalid_provider_collection(bad: object) -> None:
         _validate_providers(cast(tuple[str, ...], bad))
 
 
-def test_optional_discovery_ids_reject_binary_and_numeric_values():
+def test_optional_discovery_ids_reject_binary_and_numeric_values() -> None:
     from knowledge_engine_ai.copilot.discovery_adapter import _validate_optional_id
 
     for value in (b"abc", 42):
         with pytest.raises(ValueError, match="session_id"):
-            _validate_optional_id("session_id", value)
+            _validate_optional_id("session_id", cast(str, value))
