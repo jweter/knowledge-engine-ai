@@ -278,7 +278,7 @@ def _validate_providers(providers: tuple[str, ...]) -> None:
 
 
 def _validate_optional_id(name: str, value: str | None) -> None:
-    if value is not None and not value.strip():
+    if value is not None and (not isinstance(value, str) or not value.strip()):
         raise ValueError(f"{name} must be non-blank when supplied.")
 
 
