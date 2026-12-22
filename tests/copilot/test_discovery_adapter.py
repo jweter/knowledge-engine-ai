@@ -255,6 +255,8 @@ def test_invalid_provider_collection(bad: object) -> None:
 
 
 def test_optional_discovery_ids_reject_binary_and_numeric_values() -> None:
+    from typing import cast
+
     from knowledge_engine_ai.copilot.discovery_adapter import _validate_optional_id
 
     for value in (b"abc", 42):
