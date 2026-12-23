@@ -227,7 +227,9 @@ def test_copy_does_not_block_other_cache_users(monkeypatch: pytest.MonkeyPatch) 
         assert hit == report and hit is not report
 
 
-def test_missing_sources_skips_evidence_digest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_missing_sources_skips_evidence_digest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from knowledge_engine_ai.orchestrator import retrieval_cache
 
     original = retrieval_cache.content_revision
@@ -241,7 +243,10 @@ def test_missing_sources_skips_evidence_digest(tmp_path: Path, monkeypatch: pyte
     sources = tmp_path / "missing"
     evidence = tmp_path / "evidence"
     evidence.write_bytes(b"[]")
-    assert retrieval_cache.build_retrieval_cache_key(
-        "query", sources=sources, evidence=evidence, limit=1, ke_executable="ke"
-    ) is None
+    assert (
+        retrieval_cache.build_retrieval_cache_key(
+            "query", sources=sources, evidence=evidence, limit=1, ke_executable="ke"
+        )
+        is None
+    )
     assert calls == [sources]
