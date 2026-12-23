@@ -204,3 +204,23 @@ def test_cache_is_bounded_to_sixty_four_entries(
         )
 
     assert retrieval_cache_size() == 64
+
+
+def test_copy_does_not_block_other_cache_users(monkeypatch: pytest.MonkeyPatch) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    from knowledge_engine_ai.orchestrator import retrieval_cache as cache
+
+    key = cache.RetrievalCacheKey("q", 1, "s", "e", "src", "ev", ".", "ke")
+    report = _report("q")
+    original = cache.copy.deepcopy
+    with ThreadPoolExecutor(max_workers=1) as pool:
+
+        def checked_copy(value: EvidenceReport) -> EvidenceReport:
+            pool.submit(cache.retrieval_cache_size).result(timeout=2)
+            return original(value)
+
+        monkeypatch.setattr(cache.copy, "deepcopy", checked_copy)
+        cache.store_cached_retrieval_report(key, report)
+        hit = cache.get_cached_retrieval_report(key)
+        assert hit == report and hit is not report
