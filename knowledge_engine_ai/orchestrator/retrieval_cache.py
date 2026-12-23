@@ -98,7 +98,8 @@ def get_cached_retrieval_report(key: RetrievalCacheKey | None) -> EvidenceReport
         if report is None:
             return None
         _CACHE.move_to_end(key)
-        return copy.deepcopy(report)
+    # Published snapshots are replaced, never mutated, even on eviction.
+    return copy.deepcopy(report)
 
 
 def store_cached_retrieval_report(
@@ -109,8 +110,9 @@ def store_cached_retrieval_report(
 
     if key is None:
         return
+    snapshot = copy.deepcopy(report)
     with _CACHE_LOCK:
-        _CACHE[key] = copy.deepcopy(report)
+        _CACHE[key] = snapshot
         _CACHE.move_to_end(key)
         while len(_CACHE) > _MAX_CACHE_ENTRIES:
             _CACHE.popitem(last=False)
