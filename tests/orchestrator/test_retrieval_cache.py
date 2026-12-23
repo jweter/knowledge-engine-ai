@@ -225,3 +225,28 @@ def test_copy_does_not_block_other_cache_users(monkeypatch: pytest.MonkeyPatch) 
         cache.store_cached_retrieval_report(key, report)
         hit = cache.get_cached_retrieval_report(key)
         assert hit == report and hit is not report
+
+
+def test_missing_sources_skips_evidence_digest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from knowledge_engine_ai.orchestrator import retrieval_cache
+
+    original = retrieval_cache.content_revision
+    calls: list[Path] = []
+
+    def record(path: Path) -> str | None:
+        calls.append(path)
+        return original(path)
+
+    monkeypatch.setattr(retrieval_cache, "content_revision", record)
+    sources = tmp_path / "missing"
+    evidence = tmp_path / "evidence"
+    evidence.write_bytes(b"[]")
+    assert (
+        retrieval_cache.build_retrieval_cache_key(
+            "query", sources=sources, evidence=evidence, limit=1, ke_executable="ke"
+        )
+        is None
+    )
+    assert calls == [sources]

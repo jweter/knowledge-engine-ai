@@ -72,8 +72,10 @@ def build_retrieval_cache_key(
     """Build a cache key only when both indexed inputs are content-addressable."""
 
     sources_revision = content_revision(sources)
+    if sources_revision is None:
+        return None
     evidence_revision = content_revision(evidence)
-    if sources_revision is None or evidence_revision is None:
+    if evidence_revision is None:
         return None
 
     return RetrievalCacheKey(
