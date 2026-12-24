@@ -446,14 +446,15 @@ def _seed_dois(
     report = workflow_result.evidence_report
     if report is None:
         return ()
-    seen: dict[str, None] = {}
+    seen: dict[str, str] = {}
     for paper in report.papers:
         doi = paper.doi.strip()
-        if doi and doi not in seen:
-            seen[doi] = None
+        if doi:
+            # Preserve the first ranked spelling for the provider.
+            seen.setdefault(doi.lower(), doi)
         if len(seen) >= policy.citation_snowball_seed_limit:
             break
-    return tuple(seen)
+    return tuple(seen.values())
 
 
 def _run_federated_discovery(

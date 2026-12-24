@@ -313,7 +313,15 @@ def test_thin_coverage_triggers_federated_discovery_and_citation_snowball(
     monkeypatch.setattr(discovery_policy, "execute_discovery_plan", fake_execute_discovery_plan)
     monkeypatch.setattr(discovery_policy, "citation_snowball", fake_citation_snowball)
 
-    report = _evidence_report([_paper("10.1/a", rank=1), _paper("10.1/b", rank=2)])
+    # A case variant must not displace the next distinct paper at the cap.
+    report = _evidence_report(
+        [
+            _paper("10.1/a", rank=1),
+            _paper(" 10.1/A ", rank=2),
+            _paper("10.1/b", rank=3),
+            _paper("10.1/c", rank=4),
+        ]
+    )
     workflow_result = _workflow_result(
         evidence_report=report,
         primary_record_ids=frozenset({"ev-1"}),
