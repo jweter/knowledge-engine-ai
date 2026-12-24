@@ -405,11 +405,17 @@ def _known_time_to_first_grounded_information_ms(
         return None
 
     timing_by_stage = {stage.stage: stage for stage in report.stages}
+    # A result can carry evidence without the corresponding trace event. In
+    # that case no measured time to that evidence is available.
+    if target not in timing_by_stage:
+        return None
+
     total = 0
     for stage in ResearchPipelineStage:
         timing = timing_by_stage.get(stage)
         if timing is not None:
-            if timing.known_duration_ms is None:
+            # A partial subtotal from some of the events is not elapsed time.
+            if not timing.timing_complete or timing.known_duration_ms is None:
                 return None
             total += timing.known_duration_ms
         if stage is target:

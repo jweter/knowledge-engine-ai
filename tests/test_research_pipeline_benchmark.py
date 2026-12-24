@@ -566,3 +566,74 @@ def test_default_dict_still_carries_the_stage_keys() -> None:
     assert payload["progress_stage"] is None
     assert payload["stage_sequence"] == []
     assert payload["stage_update_count"] == 0
+
+
+@pytest.mark.parametrize(
+    ("indexed", "removed_nodes"),
+    [
+        (True, {"retrieval_and_evidence_intelligence", "contradiction_oriented_retrieval"}),
+        (False, {"grounded_reretrieval"}),
+    ],
+)
+def test_missing_evidence_producing_stage_keeps_first_information_time_unknown(
+    indexed: bool, removed_nodes: set[str]
+) -> None:
+    result = _result()
+    if indexed:
+        result = dataclasses.replace(
+            result,
+            workflow=_workflow(indexed_ids=("ev-music-1",)),
+            used_reretrieved_evidence=False,
+        )
+    events = tuple(
+        event for event in result.trace.events if event.workflow_node not in removed_nodes
+    )
+    trace = dataclasses.replace(
+        result.trace,
+        events=events,
+        total_duration_ms=sum(event.duration_ms or 0 for event in events),
+    )
+
+    run = _run(dataclasses.replace(result, trace=trace))
+
+    assert run.known_time_to_first_grounded_information_ms is None
+
+
+def test_partially_timed_stage_keeps_first_information_time_unknown() -> None:
+    result = _result()
+    events = tuple(
+        dataclasses.replace(event, duration_ms=None)
+        if event.workflow_node == "contradiction_oriented_retrieval"
+        else event
+        for event in result.trace.events
+    )
+    trace = dataclasses.replace(
+        result.trace,
+        events=events,
+        total_duration_ms=sum(event.duration_ms or 0 for event in events),
+    )
+
+    run = _run(dataclasses.replace(result, trace=trace))
+
+    assert run.bottleneck_report.untimed_event_ids == ("contradiction",)
+    assert run.known_time_to_first_grounded_information_ms is None
+
+
+def test_untimed_stage_after_first_information_preserves_known_time() -> None:
+    result = _result()
+    events = tuple(
+        dataclasses.replace(event, duration_ms=None)
+        if event.workflow_node == "synthesis"
+        else event
+        for event in result.trace.events
+    )
+    trace = dataclasses.replace(
+        result.trace,
+        events=events,
+        total_duration_ms=sum(event.duration_ms or 0 for event in events),
+    )
+
+    run = _run(dataclasses.replace(result, trace=trace))
+
+    assert run.bottleneck_report.untimed_event_ids == ("synthesis",)
+    assert run.known_time_to_first_grounded_information_ms == 2550
