@@ -337,16 +337,18 @@ def _cumulative_known_duration_through(
     bottleneck: SessionBottleneckReport, cutoff: ResearchPipelineStage
 ) -> int | None:
     timings_by_stage = {timing.stage: timing for timing in bottleneck.stages}
+    # Earlier stages alone cannot establish when evidence became available.
+    endpoint = timings_by_stage.get(cutoff)
+    if endpoint is None or endpoint.known_duration_ms is None:
+        return None
     cutoff_index = _PIPELINE_ORDER.index(cutoff)
     total = 0
-    known_any = False
     for stage in _PIPELINE_ORDER[: cutoff_index + 1]:
         timing = timings_by_stage.get(stage)
         if timing is None or timing.known_duration_ms is None:
             continue
         total += timing.known_duration_ms
-        known_any = True
-    return total if known_any else None
+    return total
 
 
 __all__ = [

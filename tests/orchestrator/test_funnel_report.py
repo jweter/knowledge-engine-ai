@@ -594,3 +594,19 @@ def test_extraction_funnel_exposes_preclassification_dropoff() -> None:
     assert report.extraction is not None
     assert report.extraction.unclassified_draft_count == 4
     assert report.extraction.to_dict()["unclassified_draft_count"] == 4
+
+
+def test_discovery_time_is_not_a_proxy_for_missing_reretrieval_time() -> None:
+    events = (_event("federated_discovery", duration_ms=200),)
+    report = build_research_conversion_funnel_report(
+        _Result(
+            session_id="session-1",
+            discovery=_discovery(),
+            grounded_completion=_completion(
+                promoted_record_ids=("new",), reretrieval_report=_evidence_report(("new",))
+            ),
+            progress_report=_progress(events=events),
+        )
+    )
+    assert report.reretrieval_evidence_record_count > 0
+    assert report.time_to_first_grounded_information_ms is None
