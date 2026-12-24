@@ -32,7 +32,7 @@ Each benchmark run records:
 - the existing deterministic stage bottleneck report;
 - cold-to-warm speedup and whether warm-run reuse was observed.
 
-Unknown timing remains `null`; the benchmark does not turn an untimed stage into zero milliseconds.
+Unknown timing remains `null`; the benchmark does not turn an untimed stage into zero milliseconds. The evidence-producing indexed retrieval or re-retrieval stage must be present in the trace, and every recorded event through that stage must be timed. An untimed later stage does not invalidate a known first-information measurement.
 
 ## CLI
 

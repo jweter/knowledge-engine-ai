@@ -12,6 +12,9 @@ and uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Research benchmarks preserve an unknown first-grounded-information latency when the
+  evidence-producing stage is absent or any recorded event through that stage is untimed
+  (#88, #91). Partial timing is not presented as a complete measurement.
 - Reject grounded-completion policies that disable federated discovery before creating
   a research session; an impossible acquisition path must not masquerade as a completed
   bounded research attempt (#86).
