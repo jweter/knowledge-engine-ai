@@ -358,6 +358,13 @@ class NarrativeTouchingFlip:
     cited_evidence_record_ids: tuple[str, ...]
 
 
+def _usable_retrieval_doi(doi: str | None) -> bool:
+    # Never repair a corrupted identifier into a different publication's DOI.
+    if not doi:
+        return False
+    return not any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in doi)
+
+
 def session_retrieval_dois(events: Sequence[ResearchEvent]) -> dict[str, str]:
     """Map each of a session's own retrieved evidence-record ids to its paper's DOI.
 
@@ -382,7 +389,7 @@ def session_retrieval_dois(events: Sequence[ResearchEvent]) -> dict[str, str]:
     dois: dict[str, str] = {}
     for event in events:
         for evidence_record_id, doi in zip(event.source_ids, event.source_dois, strict=False):
-            if doi and evidence_record_id not in dois:
+            if _usable_retrieval_doi(doi) and evidence_record_id not in dois:
                 dois[evidence_record_id] = doi
     return dois
 
@@ -421,7 +428,7 @@ def crosswalk_publication_status_flips(
 
     evidence_record_ids_by_doi: dict[str, list[str]] = {}
     for evidence_record_id, doi in retrieval_dois.items():
-        if doi:
+        if _usable_retrieval_doi(doi):
             evidence_record_ids_by_doi.setdefault(doi, []).append(evidence_record_id)
 
     touching: list[NarrativeTouchingFlip] = []
