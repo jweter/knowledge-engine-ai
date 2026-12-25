@@ -448,6 +448,9 @@ def _seed_dois(
         return ()
     seen: dict[str, str] = {}
     for paper in report.papers:
+        # Reject C0/C1 and DEL before strip can hide a corrupt identifier.
+        if any(ord(ch) < 32 or 127 <= ord(ch) <= 159 for ch in paper.doi):
+            continue
         doi = paper.doi.strip()
         if doi:
             # Preserve the first ranked spelling for the provider.
