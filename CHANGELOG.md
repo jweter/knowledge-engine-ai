@@ -12,6 +12,9 @@ and uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Research benchmark provider-degradation counts now treat a completed empty search as
+  valid coverage, matching Core; failed, rate-limited and unavailable attempts remain
+  degraded (#88).
 - Research benchmarks preserve an unknown first-grounded-information latency when the
   evidence-producing stage is absent or any recorded event through that stage is untimed
   (#88, #91). Partial timing is not presented as a complete measurement.

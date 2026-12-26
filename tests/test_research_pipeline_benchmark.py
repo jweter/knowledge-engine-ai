@@ -637,3 +637,52 @@ def test_untimed_stage_after_first_information_preserves_known_time() -> None:
 
     assert run.bottleneck_report.untimed_event_ids == ("synthesis",)
     assert run.known_time_to_first_grounded_information_ms == 2550
+
+
+@pytest.mark.parametrize(
+    ("outcome", "attempted", "expected_degraded"),
+    [
+        ("success", True, 0),
+        ("empty", True, 0),
+        ("failed", True, 1),
+        ("rate_limited", True, 1),
+        ("unavailable", True, 1),
+        ("skipped", False, 0),
+        ("disabled", False, 0),
+    ],
+)
+def test_benchmark_provider_degradation_matches_core_outcomes(
+    outcome: str, attempted: bool, expected_degraded: int
+) -> None:
+    result = _result()
+    discovery = _discovery()
+    federated = discovery.federated_discovery
+    assert federated is not None
+    statuses = (
+        federated.provider_statuses[0],
+        FederatedProviderStatus(
+            provider="semantic_scholar",
+            outcome=outcome,
+            attempted=attempted,
+            result_count=1 if outcome == "success" else 0,
+            reason=None if outcome in {"success", "empty"} else "test status",
+        ),
+    )
+    discovery = dataclasses.replace(
+        discovery,
+        federated_discovery=dataclasses.replace(
+            federated,
+            provider_statuses=statuses,
+            completeness="partial" if expected_degraded else "complete",
+        ),
+    )
+
+    run = _run(dataclasses.replace(result, discovery=discovery))
+
+    assert run.funnel.provider_attempt_count == (2 if attempted else 1)
+    assert run.funnel.provider_degraded_count == expected_degraded
+    assert dict(run.funnel.provider_outcomes) == (
+        {"success": 2} if outcome == "success" else {"success": 1, outcome: 1}
+    )
+    assert run.final_state.provider_degraded is bool(expected_degraded)
+    assert run.to_dict()["funnel"] == run.funnel.to_dict()
