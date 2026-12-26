@@ -1,7 +1,26 @@
 {
   "schema_version": 1,
   "repository": "jweter/knowledge-engine-ai",
-  "open_pull_requests": [],
+  "open_pull_requests": [
+    {
+      "number": 268,
+      "draft": false,
+      "head": "dependabot/pip/python-runtime-95c6d89b9f",
+      "base": "main"
+    },
+    {
+      "number": 269,
+      "draft": false,
+      "head": "dependabot/pip/python-development-9ea8e20623",
+      "base": "main"
+    },
+    {
+      "number": 275,
+      "draft": true,
+      "head": "fix/retrieval-line-separators",
+      "base": "main"
+    }
+  ],
   "open_issue_numbers": [
     69,
     79,
@@ -11,7 +30,6 @@
     88,
     89,
     91,
-    129,
     154,
     156
   ],
