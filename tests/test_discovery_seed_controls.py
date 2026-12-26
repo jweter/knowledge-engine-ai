@@ -9,6 +9,8 @@ def test_invalid_seed_does_not_consume_ranked_slot() -> None:
     workflow.evidence_report.papers = [
         SimpleNamespace(doi=value)
         for value in (
+            "10.1000/bad seed",
+            "10.1000/a\u2003b",
             "\x1e10.1000/bad",
             "10.1000/bad\x85",
             "10.1000/a\x7fb",
