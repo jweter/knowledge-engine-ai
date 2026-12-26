@@ -209,7 +209,7 @@ def test_completion_acquires_grounds_promotes_and_reretrieves(
             input_path = Path(command[command.index("--input") + 1])
             output = Path(command[command.index("--output") + 1])
             drafts = [json.loads(line) for line in input_path.read_text().splitlines() if line]
-            classified = []
+            classified: list[dict[str, object]] = []
             for index, draft in enumerate(drafts, start=1):
                 classified.append(
                     {
@@ -361,7 +361,7 @@ def test_completion_skips_acquisition_when_indexed_evidence_is_already_adequate(
             input_path = Path(command[command.index("--input") + 1])
             output = Path(command[command.index("--output") + 1])
             drafts = [json.loads(line) for line in input_path.read_text().splitlines() if line]
-            classified = [
+            classified: list[dict[str, object]] = [
                 {
                     **draft,
                     "schema_version": None,
@@ -582,7 +582,7 @@ def test_extraction_duration_does_not_double_count_the_acquisition_interval(
             input_path = Path(command[command.index("--input") + 1])
             output = Path(command[command.index("--output") + 1])
             drafts = [json.loads(line) for line in input_path.read_text().splitlines() if line]
-            classified = []
+            classified: list[dict[str, object]] = []
             for index, draft in enumerate(drafts, start=1):
                 classified.append(
                     {

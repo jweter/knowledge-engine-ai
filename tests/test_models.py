@@ -86,7 +86,7 @@ def test_parse_evidence_report_returns_a_fully_typed_report() -> None:
 
 
 def test_parse_evidence_report_handles_zero_papers() -> None:
-    payload = dict(_VALID_PAYLOAD, papers=[])
+    payload: dict[str, object] = dict(_VALID_PAYLOAD, papers=[])
 
     report = parse_evidence_report(payload)
 
