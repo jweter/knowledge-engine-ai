@@ -34,6 +34,11 @@ Each benchmark run records:
 
 Unknown timing remains `null`; the benchmark does not turn an untimed stage into zero milliseconds. The evidence-producing indexed retrieval or re-retrieval stage must be present in the trace, and every recorded event through that stage must be timed. An untimed later stage does not invalidate a known first-information measurement.
 
+Provider degradation counts only attempted outcomes outside Core's accepted
+success/empty set. An empty result is successful search coverage, not a failure;
+the raw outcome remains visible, and skipped or disabled providers are not
+counted as attempted.
+
 ## CLI
 
 ```bash

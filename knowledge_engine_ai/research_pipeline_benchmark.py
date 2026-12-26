@@ -319,7 +319,9 @@ def _build_conversion_funnel(
     provider_outcomes = Counter(status.outcome for status in provider_statuses)
     provider_attempt_count = sum(1 for status in provider_statuses if status.attempted)
     provider_degraded_count = sum(
-        1 for status in provider_statuses if status.attempted and status.outcome != "success"
+        1
+        for status in provider_statuses
+        if status.attempted and status.outcome not in {"success", "empty"}
     )
 
     plan = discovery.acquisition_plan if discovery is not None else None
