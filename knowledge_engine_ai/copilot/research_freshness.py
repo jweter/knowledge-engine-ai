@@ -362,7 +362,7 @@ def _usable_retrieval_doi(doi: str | None) -> bool:
     # Never repair a corrupted identifier into a different publication's DOI.
     if not doi:
         return False
-    return not any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in doi)
+    return not any(ord(c) < 32 or 127 <= ord(c) <= 159 or c in "\u2028\u2029" for c in doi)
 
 
 def session_retrieval_dois(events: Sequence[ResearchEvent]) -> dict[str, str]:
