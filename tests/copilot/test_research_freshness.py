@@ -295,7 +295,7 @@ def _retrieval_event(
 
 class TestSessionRetrievalDois:
     def test_corrupt_doi_does_not_shadow_later_valid_retrieval(self) -> None:
-        for bad in ("10.1/a\x00b", "10.1/a\x7fb", "10.1/a\x85b"):
+        for bad in ("10.1/a\x00b", "10.1/a\x7fb", "10.1/a\x85b", "a\u2028b", "a\u2029b"):
             events = [
                 _retrieval_event(event_id="e-1", source_ids=("ev-1",), source_dois=(bad,)),
                 _retrieval_event(event_id="e-2", source_ids=("ev-1",), source_dois=("10.1/a",)),
