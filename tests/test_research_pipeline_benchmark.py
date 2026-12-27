@@ -649,6 +649,73 @@ def test_untimed_stage_after_first_information_preserves_known_time() -> None:
 
 
 @pytest.mark.parametrize(
+    ("node", "duration_ms", "before_target", "expected_ms"),
+    [
+        ("opaque_runtime_step", None, True, None),
+        ("opaque_runtime_step", 100, True, 2650),
+        ("opaque_runtime_step", None, False, 2550),
+        ("acquisition_plan", None, False, 2550),
+        ("acquisition_plan", 100, False, 2550),
+    ],
+)
+def test_first_information_timing_uses_recorded_event_order(
+    node: str, duration_ms: int | None, before_target: bool, expected_ms: int | None
+) -> None:
+    result = _result()
+    target_index = next(
+        i
+        for i, event in enumerate(result.trace.events)
+        if event.workflow_node == "grounded_reretrieval"
+    )
+    inserted = dataclasses.replace(
+        result.trace.events[0],
+        event_id="additional-step",
+        workflow_node=node,
+        duration_ms=duration_ms,
+    )
+    index = target_index if before_target else target_index + 1
+    events = (*result.trace.events[:index], inserted, *result.trace.events[index:])
+    trace = dataclasses.replace(
+        result.trace,
+        events=events,
+        total_duration_ms=sum(event.duration_ms or 0 for event in events),
+    )
+
+    run = _run(dataclasses.replace(result, trace=trace))
+
+    assert run.known_time_to_first_grounded_information_ms == expected_ms
+    assert run.bottleneck_report.event_count == len(events)
+
+
+def test_indexed_first_information_counts_both_parallel_branches_once() -> None:
+    result = _result()
+    setup = dataclasses.replace(
+        result.trace.events[0],
+        event_id="setup",
+        workflow_node="opaque_runtime_step",
+        duration_ms=100,
+    )
+    events = (setup, *result.trace.events)
+    trace = dataclasses.replace(
+        result.trace,
+        events=events,
+        total_duration_ms=sum(event.duration_ms or 0 for event in events),
+    )
+    result = dataclasses.replace(
+        result,
+        workflow=_workflow(indexed_ids=("ev-music-1",)),
+        used_reretrieved_evidence=False,
+        trace=trace,
+    )
+
+    run = _run(result)
+
+    # 100 ms setup + 200 ms overlapping primary/contradiction retrieval.
+    assert run.known_time_to_first_grounded_information_ms == 300
+    assert run.bottleneck_report.parallel_overlap_adjustment_ms == 200
+
+
+@pytest.mark.parametrize(
     ("outcome", "attempted", "expected_degraded"),
     [
         ("success", True, 0),

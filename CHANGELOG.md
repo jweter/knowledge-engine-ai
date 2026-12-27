@@ -12,6 +12,9 @@ and uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- First-grounded-information benchmark latency now follows the durable event sequence through
+  the evidence-producing stage, including earlier unclassified steps and excluding later events (#88).
+
 - Research benchmarks reject mismatched question/session identities and repeated session IDs
   before reporting cold/warm statistics (#91).
 - Research benchmark provider-degradation counts now treat a completed empty search as
