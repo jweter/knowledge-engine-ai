@@ -14,7 +14,7 @@ import json
 import time
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Protocol
 
@@ -25,6 +25,7 @@ from knowledge_engine_ai.orchestrator.bottleneck_report import (
     ResearchPipelineStage,
     SessionBottleneckReport,
     build_session_bottleneck_report,
+    classify_workflow_node,
 )
 from knowledge_engine_ai.orchestrator.close_gate import SessionCloseResult
 from knowledge_engine_ai.orchestrator.observability import SessionTrace
@@ -246,7 +247,7 @@ def build_research_benchmark_run(
     funnel = _build_conversion_funnel(result, state)
     stage_sequence = _stage_sequence(result)
     first_grounded_ms = _known_time_to_first_grounded_information_ms(
-        bottleneck,
+        result.trace,
         indexed_evidence_record_count=funnel.indexed_evidence_record_count,
         used_reretrieved_evidence=result.used_reretrieved_evidence,
     )
@@ -415,7 +416,7 @@ def _build_conversion_funnel(
 
 
 def _known_time_to_first_grounded_information_ms(
-    report: SessionBottleneckReport,
+    trace: SessionTrace,
     *,
     indexed_evidence_record_count: int,
     used_reretrieved_evidence: bool,
@@ -427,23 +428,38 @@ def _known_time_to_first_grounded_information_ms(
     else:
         return None
 
-    timing_by_stage = {stage.stage: stage for stage in report.stages}
-    # A result can carry evidence without the corresponding trace event. In
-    # that case no measured time to that evidence is available.
-    if target not in timing_by_stage:
+    # Session events are persisted in sequence order, not taxonomy order.
+    # Use the final event of the evidence-producing stage (including both
+    # indexed retrieval branches), conservatively measuring through its end.
+    boundary = max(
+        (
+            index
+            for index, event in enumerate(trace.events)
+            if classify_workflow_node(event.workflow_node) is target
+        ),
+        default=-1,
+    )
+    if boundary < 0:
+        return None
+    prefix = trace.events[: boundary + 1]
+    if any(event.duration_ms is None for event in prefix):
         return None
 
-    total = 0
-    for stage in ResearchPipelineStage:
-        timing = timing_by_stage.get(stage)
-        if timing is not None:
-            # A partial subtotal from some of the events is not elapsed time.
-            if not timing.timing_complete or timing.known_duration_ms is None:
-                return None
-            total += timing.known_duration_ms
-        if stage is target:
-            return total
-    return None
+    # Reuse the existing parallel-group accounting on the measured prefix.
+    # Later events still appear in the full bottleneck report; neither their
+    # durations nor their missing timings contaminate this metric.
+    prefix_trace = replace(
+        trace,
+        events=prefix,
+        failed_events=tuple(event for event in prefix if not event.succeeded),
+        total_duration_ms=sum(
+            event.duration_ms for event in prefix if event.duration_ms is not None
+        ),
+        evidence_record_ids=tuple(
+            dict.fromkeys(record_id for event in prefix for record_id in event.source_ids)
+        ),
+    )
+    return build_session_bottleneck_report(prefix_trace).adjusted_known_duration_ms
 
 
 def _repeat_speedup_ratio(runs: tuple[ResearchBenchmarkRun, ...]) -> float | None:

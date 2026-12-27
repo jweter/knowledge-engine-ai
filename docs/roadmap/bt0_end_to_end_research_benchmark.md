@@ -32,7 +32,7 @@ Each benchmark run records:
 - the existing deterministic stage bottleneck report;
 - cold-to-warm speedup and whether warm-run reuse was observed.
 
-Unknown timing remains `null`; the benchmark does not turn an untimed stage into zero milliseconds. The evidence-producing indexed retrieval or re-retrieval stage must be present in the trace, and every recorded event through that stage must be timed. An untimed later stage does not invalidate a known first-information measurement.
+Unknown timing remains `null`; the benchmark does not turn an untimed stage into zero milliseconds. The evidence-producing indexed retrieval or re-retrieval stage must be present in the trace, and every recorded event through that stage must be timed. An untimed later stage does not invalidate a known first-information measurement. The cutoff follows the durable event sequence, not the presentation order of stage categories: timed unclassified steps before the cutoff count, untimed ones leave the metric unknown, and events after the cutoff remain visible in the full bottleneck report only.
 
 Provider degradation counts only attempted outcomes outside Core's accepted
 success/empty set. An empty result is successful search coverage, not a failure;
