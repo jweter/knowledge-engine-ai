@@ -610,3 +610,23 @@ def test_discovery_time_is_not_a_proxy_for_missing_reretrieval_time() -> None:
     )
     assert report.reretrieval_evidence_record_count > 0
     assert report.time_to_first_grounded_information_ms is None
+
+
+def test_final_report_timing_is_unknown_with_untimed_events() -> None:
+    events = (
+        _event("retrieval_and_evidence_intelligence", duration_ms=120),
+        _event("synthesis", duration_ms=None),
+    )
+    progress = _progress(indexed_evidence_record_ids=("ev-1",), events=events)
+    report = build_research_conversion_funnel_report(
+        _Result(
+            session_id="session-1",
+            discovery=None,
+            grounded_completion=None,
+            progress_report=progress,
+        )
+    )
+    assert report.time_to_first_grounded_information_ms == 120
+    assert progress.bottleneck_report.adjusted_known_duration_ms == 120
+    assert report.time_to_final_report_ms is None
+    assert report.to_dict()["time_to_final_report_ms"] is None
