@@ -130,7 +130,7 @@ def _workflow(
         contradiction_only_evidence_record_ids=frozenset(),
     )
     return WorkflowResult(
-        session_id="workflow-session",
+        session_id="session-music",
         question=QUESTION,
         evidence_report=None,
         parallel_retrieval=parallel,
@@ -353,7 +353,15 @@ def test_benchmark_projects_research_funnel_and_bottleneck_report() -> None:
 
 
 def test_repeat_suite_reports_speedup_and_reuse() -> None:
-    results = iter((_result(), _result(reuse=True)))
+    warm = _result(reuse=True)
+    warm = dataclasses.replace(
+        warm,
+        session_id="warm-session",
+        workflow=dataclasses.replace(warm.workflow, session_id="warm-session"),
+        trace=dataclasses.replace(warm.trace, session_id="warm-session"),
+        close_result=dataclasses.replace(warm.close_result, session_id="warm-session"),
+    )
+    results = iter((_result(), warm))
     ticks = iter((10.0, 14.0, 20.0, 22.0))
 
     suite = execute_research_benchmark(
@@ -366,6 +374,7 @@ def test_repeat_suite_reports_speedup_and_reuse() -> None:
     )
 
     assert [run.run_temperature for run in suite.runs] == ["cold", "warm"]
+    assert [run.session_id for run in suite.runs] == ["session-music", "warm-session"]
     assert [run.wall_clock_duration_ms for run in suite.runs] == [4000, 2000]
     assert suite.repeat_speedup_ratio == 2.0
     assert suite.warm_run_reuse_observed is True
@@ -686,3 +695,53 @@ def test_benchmark_provider_degradation_matches_core_outcomes(
     )
     assert run.final_state.provider_degraded is bool(expected_degraded)
     assert run.to_dict()["funnel"] == run.funnel.to_dict()
+
+
+@pytest.mark.parametrize(
+    "component",
+    ["trace_session", "trace_question", "workflow_session", "workflow_question", "close_session"],
+)
+def test_benchmark_rejects_mixed_run_identity(component: str) -> None:
+    result = _result()
+    if component == "trace_session":
+        result = dataclasses.replace(
+            result, trace=dataclasses.replace(result.trace, session_id="other")
+        )
+    elif component == "trace_question":
+        result = dataclasses.replace(
+            result, trace=dataclasses.replace(result.trace, question="Different question")
+        )
+    elif component == "workflow_session":
+        result = dataclasses.replace(
+            result, workflow=dataclasses.replace(result.workflow, session_id="other")
+        )
+    elif component == "workflow_question":
+        result = dataclasses.replace(
+            result, workflow=dataclasses.replace(result.workflow, question="Different question")
+        )
+    else:
+        result = dataclasses.replace(
+            result, close_result=dataclasses.replace(result.close_result, session_id="other")
+        )
+    with pytest.raises(ValueError, match="benchmark result identity"):
+        _run(result)
+
+
+def test_benchmark_rejects_result_for_different_requested_question() -> None:
+    with pytest.raises(ValueError, match="requested benchmark question"):
+        execute_research_benchmark(
+            "Different question",
+            scenario_id="different",
+            run_once=lambda question: _result(),
+            repeats=1,
+        )
+
+
+def test_benchmark_rejects_reusing_session_as_another_run() -> None:
+    result = _result()
+    with pytest.raises(ValueError, match="repeated benchmark session"):
+        execute_research_benchmark(
+            QUESTION,
+            scenario_id="fresh-music-endurance",
+            run_once=lambda question: result,
+        )

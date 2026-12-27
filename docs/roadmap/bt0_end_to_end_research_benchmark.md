@@ -56,6 +56,10 @@ ke-ai-research-benchmark \
   --output benchmark.json
 ```
 
+Each repetition must return the exact requested question and a distinct research session; the
+workflow, session trace and close result must agree with that session's identity. Inconsistent
+or duplicate results abort the suite instead of reporting misleading cold/warm measurements.
+
 The same mutable evidence store and acquisition directories are retained across repetitions. Run 1 is labeled `cold`; later runs are labeled `warm`. This is intentional: the benchmark is specifically checking whether a repeated/related research request benefits from already indexed or previously acquired material.
 
 ## Fresh-question acceptance case

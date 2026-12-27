@@ -226,6 +226,21 @@ def build_research_benchmark_run(
     if wall_clock_duration_ms < 0:
         raise ValueError("wall_clock_duration_ms must not be negative.")
 
+    # A benchmark must not combine evidence, timings or close status from
+    # another run. The real research path preserves the original question and
+    # session ID across these components; do not echo private question text
+    # in an identity error.
+    if (
+        not result.session_id.strip()
+        or not result.question.strip()
+        or result.trace.session_id != result.session_id
+        or result.trace.question != result.question
+        or result.workflow.session_id != result.session_id
+        or result.workflow.question != result.question
+        or result.close_result.session_id != result.session_id
+    ):
+        raise ValueError("Inconsistent benchmark result identity across session components.")
+
     state = derive_research_state(result)
     bottleneck = build_session_bottleneck_report(result.trace)
     funnel = _build_conversion_funnel(result, state)
@@ -281,11 +296,17 @@ def execute_research_benchmark(
         raise ValueError("repeats must be at least 1.")
 
     runs: list[ResearchBenchmarkRun] = []
+    seen_session_ids: set[str] = set()
     for index in range(repeats):
         revision_before = evidence_store_revision() if evidence_store_revision is not None else None
         started = clock()
         result = run_once(question)
         elapsed_ms = max(0, int((clock() - started) * 1000))
+        if result.question != question:
+            raise ValueError("Result does not match the requested benchmark question.")
+        if result.session_id in seen_session_ids:
+            raise ValueError("Cannot measure a repeated benchmark session as a new run.")
+        seen_session_ids.add(result.session_id)
         runs.append(
             build_research_benchmark_run(
                 result,
