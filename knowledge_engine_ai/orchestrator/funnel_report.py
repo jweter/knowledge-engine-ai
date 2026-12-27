@@ -253,7 +253,12 @@ def build_research_conversion_funnel_report(
         indexed_evidence_record_count=indexed_count,
         newly_promoted_evidence_record_count=newly_promoted_count,
         time_to_first_grounded_information_ms=time_to_first,
-        time_to_final_report_ms=bottleneck.adjusted_known_duration_ms,
+        # A partial trace gives a useful known-duration lower bound, not
+        # a measured time to final report. Preserve the lower bound in the
+        # bottleneck report and expose unknown here when any event is untimed.
+        time_to_final_report_ms=(
+            bottleneck.adjusted_known_duration_ms if bottleneck.timing_complete else None
+        ),
     )
 
 

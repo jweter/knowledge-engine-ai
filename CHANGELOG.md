@@ -7,6 +7,8 @@ and uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- BT-2 (#88): final-report latency remains unknown when the durable trace contains untimed events; the bottleneck report retains the known-duration lower bound.
+
 - Online reports no longer infer provider-search completeness from returned-source retrieval;
   retrieval outcomes and degraded sources remain inspectable.
 
