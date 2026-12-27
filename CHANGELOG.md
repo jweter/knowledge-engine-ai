@@ -12,6 +12,8 @@ and uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Research benchmarks reject mismatched question/session identities and repeated session IDs
+  before reporting cold/warm statistics (#91).
 - Research benchmark provider-degradation counts now treat a completed empty search as
   valid coverage, matching Core; failed, rate-limited and unavailable attempts remain
   degraded (#88).
